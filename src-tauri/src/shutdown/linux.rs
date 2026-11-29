@@ -4,7 +4,7 @@ use std::sync::OnceLock;
 
 use glib::variant::{ObjectPath, ToVariant};
 use glib::{Variant, VariantDict};
-use gtk::gio::{self, BusType, DBusCallFlags, DBusConnection, DBusSignalFlags};
+use gtk::gio::{self, BusType, DBusCallFlags, DBusConnection, DBusSignalFlags, SignalSubscription};
 
 const PORTAL: &str = "org.freedesktop.portal.Desktop";
 const PORTAL_PATH: &str = "/org/freedesktop/portal/desktop";
@@ -16,10 +16,10 @@ const SESSION_TOKEN: &str = "kimaitray_shutdown_session";
 const QUERY_END: u32 = 2;
 const ENDING: u32 = 3;
 
-// Keep the shared bus connections and their signal subscriptions alive for
-// the lifetime of the tray. A desktop shutdown can arrive on both buses.
-static SESSION_BUS: OnceLock<DBusConnection> = OnceLock::new();
-static SYSTEM_BUS: OnceLock<DBusConnection> = OnceLock::new();
+// Keep the signal subscriptions and their bus connections alive for the
+// lifetime of the tray. A desktop shutdown can arrive on both buses.
+static SESSION_SUBSCRIPTIONS: OnceLock<Vec<SignalSubscription>> = OnceLock::new();
+static SYSTEM_SUBSCRIPTION: OnceLock<SignalSubscription> = OnceLock::new();
 static HANDLED: AtomicBool = AtomicBool::new(false);
 
 fn stop_once() {
@@ -42,19 +42,21 @@ pub(super) fn register() {
             log::debug!("Session bus unavailable for shutdown monitoring");
             return;
         };
-        bus.signal_subscribe(
+        let gnome_subscription = bus.subscribe_to_signal(
             Some(GNOME_SESSION),
             Some(GNOME_SESSION),
             Some("SessionOver"),
             Some("/org/gnome/SessionManager"),
             None,
             DBusSignalFlags::NONE,
-            |_, _, _, _, _, _| stop_once(),
+            |_| stop_once(),
         );
-        if let Err(error) = register_portal_monitor(&bus).await {
-            log::debug!("Desktop portal session monitoring unavailable: {error}");
+        let mut subscriptions = vec![gnome_subscription];
+        match register_portal_monitor(&bus).await {
+            Ok(portal_subscriptions) => subscriptions.extend(portal_subscriptions),
+            Err(error) => log::debug!("Desktop portal session monitoring unavailable: {error}"),
         }
-        let _ = SESSION_BUS.set(bus);
+        let _ = SESSION_SUBSCRIPTIONS.set(subscriptions);
     });
 
     glib::MainContext::default().spawn_local(async {
@@ -62,24 +64,24 @@ pub(super) fn register() {
             log::debug!("System bus unavailable for shutdown monitoring");
             return;
         };
-        bus.signal_subscribe(
+        let subscription = bus.subscribe_to_signal(
             Some(LOGIND),
             Some("org.freedesktop.login1.Manager"),
             Some("PrepareForShutdown"),
             Some("/org/freedesktop/login1"),
             None,
             DBusSignalFlags::NONE,
-            |_, _, _, _, _, parameters| match parameters.get::<(bool,)>() {
+            |signal| match signal.parameters.get::<(bool,)>() {
                 Some((true,)) => stop_once(),
                 Some((false,)) => HANDLED.store(false, Ordering::Relaxed),
                 None => {}
             },
         );
-        let _ = SYSTEM_BUS.set(bus);
+        let _ = SYSTEM_SUBSCRIPTION.set(subscription);
     });
 }
 
-async fn register_portal_monitor(bus: &DBusConnection) -> Result<(), String> {
+async fn register_portal_monitor(bus: &DBusConnection) -> Result<[SignalSubscription; 2], String> {
     let version = bus
         .call_future(
             Some(PORTAL),
@@ -104,17 +106,17 @@ async fn register_portal_monitor(bus: &DBusConnection) -> Result<(), String> {
     let sender = unique_name.trim_start_matches(':').replace('.', "_");
     let request_path = format!("{PORTAL_PATH}/request/{sender}/{REQUEST_TOKEN}");
     let session_path = format!("{PORTAL_PATH}/session/{sender}/{SESSION_TOKEN}");
-    let state_subscription = bus.signal_subscribe(
+    let state_subscription = bus.subscribe_to_signal(
         Some(PORTAL),
         Some(INHIBIT),
         Some("StateChanged"),
         Some(PORTAL_PATH),
         None,
         DBusSignalFlags::NONE,
-        move |bus, _, _, _, _, parameters| {
-            match portal_session_state(parameters, &session_path) {
+        move |signal| {
+            match portal_session_state(signal.parameters, &session_path) {
                 // Acknowledge the query promptly. It can still be cancelled.
-                Some((session, QUERY_END)) => bus.call(
+                Some((session, QUERY_END)) => signal.connection.call(
                     Some(PORTAL),
                     PORTAL_PATH,
                     INHIBIT,
@@ -131,15 +133,15 @@ async fn register_portal_monitor(bus: &DBusConnection) -> Result<(), String> {
             }
         },
     );
-    let response_subscription = bus.signal_subscribe(
+    let response_subscription = bus.subscribe_to_signal(
         Some(PORTAL),
         Some("org.freedesktop.portal.Request"),
         Some("Response"),
         Some(&request_path),
         None,
         DBusSignalFlags::NONE,
-        |_, _, _, _, _, parameters| {
-            if let Some((status, _)) = parameters.get::<(u32, HashMap<String, Variant>)>() {
+        |signal| {
+            if let Some((status, _)) = signal.parameters.get::<(u32, HashMap<String, Variant>)>() {
                 if status != 0 {
                     log::debug!("Desktop portal declined shutdown monitoring ({status})");
                 }
@@ -150,24 +152,19 @@ async fn register_portal_monitor(bus: &DBusConnection) -> Result<(), String> {
     options.insert("handle_token", REQUEST_TOKEN);
     options.insert("session_handle_token", SESSION_TOKEN);
     let arguments = Variant::tuple_from_iter(["".to_variant(), options.end()]);
-    if let Err(error) = bus
-        .call_future(
-            Some(PORTAL),
-            PORTAL_PATH,
-            INHIBIT,
-            "CreateMonitor",
-            Some(&arguments),
-            None,
-            DBusCallFlags::NONE,
-            3000,
-        )
-        .await
-    {
-        bus.signal_unsubscribe(state_subscription);
-        bus.signal_unsubscribe(response_subscription);
-        return Err(error.to_string());
-    }
-    Ok(())
+    bus.call_future(
+        Some(PORTAL),
+        PORTAL_PATH,
+        INHIBIT,
+        "CreateMonitor",
+        Some(&arguments),
+        None,
+        DBusCallFlags::NONE,
+        3000,
+    )
+    .await
+    .map_err(|error| error.to_string())?;
+    Ok([state_subscription, response_subscription])
 }
 
 #[cfg(test)]

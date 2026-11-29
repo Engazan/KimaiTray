@@ -290,8 +290,8 @@ pub(in crate::tray) fn attach_appindicator_popup_activation(app: &AppHandle) -> 
     tray.with_inner_tray_icon(move |inner| {
         // tray-icon exposes the AppIndicator wrapper but not its GTK menu.
         // libappindicator itself does expose that menu through its C API. The
-        // Rust wrapper contains the raw AppIndicator pointer as its sole field;
-        // both crates are locked to the same 0.9 release in Cargo.lock.
+        // Rust wrapper contains the raw AppIndicator pointer as its sole
+        // field. Its wrapper and FFI bindings use the same release series.
         let wrapper = unsafe { inner.app_indicator() };
         let raw = unsafe { *(wrapper.cast::<*mut libappindicator_sys::AppIndicator>()) };
         let menu_ptr = unsafe { libappindicator_sys::app_indicator_get_menu(raw) };

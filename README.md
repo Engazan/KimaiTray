@@ -240,7 +240,8 @@ base path.
 | [Rust](https://rustup.rs/) | 1.95.0, pinned in [`rust-toolchain.toml`](rust-toolchain.toml) |
 | [Tauri CLI](https://tauri.app/start/) | Installed locally by `npm ci` |
 
-TypeScript stays on 6.0 until `typescript-eslint` supports 7.x. Linux GTK/GLib bindings stay on 0.18 to match Tauri and libappindicator.
+TypeScript stays on 6.0 until `typescript-eslint` supports 7.x. Linux uses the
+GTK 0.19 and GLib 0.22 bindings required by Tauri and libappindicator.
 
 ### Platform-specific
 
@@ -448,7 +449,7 @@ sudo apt install xprintidle
 
 #### AppIndicator controls
 
-- A left or right click opens the tray menu. Select **Show/Hide** to toggle the popup or detached window.
+- When the tray host requests the tray menu, KimaiTray toggles the popup or detached window. The mouse button that sends this request depends on the tray host.
 - On tray hosts that support secondary activation, **middle-click** toggles the popup or detached window.
 
 ## License
