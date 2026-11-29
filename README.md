@@ -8,13 +8,50 @@ A system tray companion for [Kimai](https://www.kimai.org/) time tracking. Start
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](#license)
 ![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=for-the-badge)
 
-### ⬇️ [**Download the latest release**](https://github.com/Engazan/KimaiTray/releases)
+### ⬇️ [**Download the latest release**](https://github.com/Engazan/KimaiTray/releases/latest)
 
 <img src="kimaitray.png" alt="KimaiTray tray popup" width="480">
 
 </div>
 
 Built with [Tauri 2](https://tauri.app/), React 19 and TypeScript.
+
+## Install and connect
+
+Choose a package from the [latest release](https://github.com/Engazan/KimaiTray/releases/latest).
+
+| Platform | Package |
+|----------|---------|
+| macOS | `.dmg` for Apple silicon (`aarch64`) or Intel (`x64`) |
+| Windows (64-bit) | `-setup.exe` (NSIS) or `.msi` |
+| Linux (64-bit) | `.AppImage`, `.deb` or `.rpm` |
+
+1. Install or launch the package for your platform.
+2. Create a personal API token in your Kimai user profile. See the [Kimai API documentation](https://www.kimai.org/documentation/rest-api.html#api-tokens).
+3. Copy the token.
+4. Open **Settings** from the KimaiTray tray menu, or click **Setup Connection** in the popup.
+5. Select **Add New Connection** under **Connections**.
+6. Enter a connection name, your Kimai HTTPS base URL (for example, `https://kimai.example.com`) and the API token.
+7. Click **Test & Save**.
+
+Kimai applies the account's configured permissions to API requests. On Linux,
+KimaiTray requires a running Secret Service implementation to save credentials.
+
+## Settings
+
+Press **Cmd+K** on macOS or **Ctrl+K** on Windows and Linux to search in
+Settings. You can also press **/** when focus is outside a text field. Change
+matching settings directly in the search results.
+
+Select a saved connection to open its **Connection**, **Features**,
+**Integrations** and **Plugins** tabs. Use **Set as active** to switch the account used for
+time tracking. General preferences save automatically. Use **Test & Save** for
+connection details.
+
+Open **Appearance** to preview the popup theme, layout and scale as you change
+them. Open **Tray & Menu Bar** to preview the tray icon and menu bar. On
+supported Linux/X11 desktops, you can select the popup monitor and position
+visually.
 
 ## Features
 
@@ -51,11 +88,14 @@ Built with [Tauri 2](https://tauri.app/), React 19 and TypeScript.
 
 - GitLab, GitHub and Gitea issue linking, configured independently for each Kimai connection
 - Browse and search accessible projects/repositories and select a repository per timer
+- Search for an issue by number (for example, `42` or `#42`). GitLab also matches recent issues by number prefix.
 - Filter issues by state, assignee and included or excluded labels
 - Highlight and preselect issues matching the chosen Kimai project
 - Open or copy issue links and optionally insert an issue URL or title into the timer description
 - GitLab spent/estimated-time badges in the issue picker and active timer
 - Sync recorded time back to linked GitLab and Gitea issues when a timer stops; pending exports survive restarts, retry after reconnection and offer review for uncertain writes
+
+See [Issue time synchronization](src/integrations/issues/TIME-SYNC.md) for export and retry behavior.
 
 ### Popup keyboard controls
 
@@ -72,7 +112,7 @@ Built with [Tauri 2](https://tauri.app/), React 19 and TypeScript.
 - Automatic local idle statistics with period history, total duration and a daily chart in idle detection settings; retained for 30 days by default (configurable from 1 to 365 days). Recording runs while the app and idle detection are enabled, even without a running timer.
 - Full-screen idle prompt and optional desktop notification
 - Independently configurable options to stop all running timers when the macOS screen saver starts or the Mac is locked, both disabled by default
-- Optional stop on shutdown or sign-out. KimaiTray tries to stop all running timers on the active connection within a short time limit. Deployments can set `settings.stopTimerOnShutdown` to `true` in `settings.json`. On Linux, desktop sign-out requires a session manager that reports the event through XDG Desktop Portal (Inhibit v3) or GNOME SessionManager. System shutdown and reboot can also be detected through systemd-logind.
+- **Stop timers on shutdown or sign-out** in **Settings → Idle Detection** is off by default. When enabled, KimaiTray tries to stop all timers on the active connection within a short time limit. Timers continue during sleep. Deployments can set `settings.stopTimerOnShutdown` to `true` in `settings.json`. On Linux, desktop sign-out requires XDG Desktop Portal (Inhibit v3) or GNOME SessionManager support. KimaiTray can also detect shutdown and reboot through systemd-logind.
 - Configurable full-screen reminder when no timer has been running
 - Launch at login, configurable server refresh interval and one-click opening of Kimai
 - Automatic updates, manual update checks and a localized What's New screen after updates
@@ -91,6 +131,7 @@ Built with [Tauri 2](https://tauri.app/), React 19 and TypeScript.
 - UI scaling from 85% to 160%, optional rounded corners, animations and translucency controls; popup transitions respect the system reduced-motion preference
 - Resizable tray-popup and detached-window modes
 - macOS True Tray mode hides the Dock and Cmd+Tab entry
+- On macOS, the tray popup opens on the active Space, including over full-screen apps. The Transparent theme applies to the active popup panel.
 - Custom tray icon shape, size and colors for running, paused, idle and error states
 - Configurable macOS menu-bar label (timer, project, activity or icon only) and tray left/right-click actions
 - Native context menus for timers, tasks, today's entries, issue selection, layout controls and editable text
@@ -130,18 +171,21 @@ requires manual confirmation.
 </script>
 ```
 
-| Parameter | Required | Meaning |
-|-----------|----------|---------|
-| `project` | for `start` | Positive Kimai project ID |
-| `activity` | for `start` | Positive Kimai activity ID |
-| `connection` | no | Saved KimaiTray connection ID; the active connection is used when omitted |
-| `description` | no | Timer description |
-| `begin` | no | Custom Kimai start date/time |
-| `label` | no | Label used in start/error feedback |
-| `tag` | no | One tag; repeat the parameter for multiple tags |
-| `tags` | no | Comma-separated tags (may be combined with `tag`) |
-| `issue` | no | GitLab, GitHub, or Gitea issue URL belonging to the configured integration |
-| `custom.<name>` | no | Enabled custom plugin input, addressed by metadata name or its stable input ID |
+| Parameter | Action | Meaning |
+|-----------|--------|---------|
+| `project` | `start` | Required positive Kimai project ID |
+| `activity` | `start` | Required positive Kimai activity ID |
+| `begin` | `start` | Optional custom Kimai start date and time |
+| `label` | `start` | Optional label for start and error messages |
+| `connection` | Both | Saved KimaiTray connection ID. Defaults to the active connection. |
+| `description` | Both | Timer description |
+| `tag` | Both | One tag. Repeat the parameter for multiple tags. |
+| `tags` | Both | Comma-separated tags. Can be combined with `tag`. |
+| `issue` | Both | HTTP or HTTPS issue URL |
+| `custom.<name>` | Both | Enabled custom input, addressed by metadata name or stable input ID |
+
+To get the connection ID, select the connection in **Settings** and click
+**Show internal ID** on its **Connection** tab.
 
 An open-only example suitable for browser integrations is:
 
@@ -149,11 +193,12 @@ An open-only example suitable for browser integrations is:
 kimaitray://new?connection=work&issue=https%3A%2F%2Fgit.example.com%2Fteam%2Fproject%2F-%2Fissues%2F17
 ```
 
-For the Creative Issue Link plugin, use `custom.issue_link`. Git issue URLs are
-resolved using the selected connection's configured provider and credentials;
-the URL is also inserted into the configured description/custom-input target
-when that integration's auto-insert option is enabled. API and issue tokens must
-never be placed in a deep-link URL.
+For the Creative Issue Link plugin, use `custom.issue_link`. When `start`
+includes `issue`, the selected connection must have an authenticated Git
+integration that can load the issue. The `new` form keeps the URL in a custom
+field or the description even if it cannot load the issue. The integration's
+auto-insert setting controls the preferred field. Keep API and issue tokens
+out of deep-link URLs.
 
 ### GitLab Tampermonkey button
 
@@ -185,13 +230,15 @@ Because GitLab servers are configured at runtime, the userscript uses a broad
 `@match`; it only adds buttons for issue URLs matching a configured server and
 base path.
 
-## Prerequisites
+## Build from source
+
+### Prerequisites
 
 | Tool | Version |
 |------|---------|
 | [Node.js](https://nodejs.org/) | 22.22.2+ (22.x), 24.15+ (24.x) or 26+ |
 | [Rust](https://rustup.rs/) | 1.95.0, pinned in [`rust-toolchain.toml`](rust-toolchain.toml) |
-| [Tauri CLI](https://tauri.app/start/) | Installed locally by `npm install` |
+| [Tauri CLI](https://tauri.app/start/) | Installed locally by `npm ci` |
 
 TypeScript stays on 6.0 until `typescript-eslint` supports 7.x. Linux GTK/GLib bindings stay on 0.18 to match Tauri and libappindicator.
 
@@ -207,35 +254,28 @@ xcode-select --install
 sudo apt install libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 ```
 
-**Windows** — [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with "Desktop development with C++" workload. WebView2 is bundled automatically.
+**Windows** requires [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **Desktop development with C++** workload and the WebView2 Runtime. The packaged installer downloads the WebView2 bootstrapper when required.
 
-## Quick Start
+### Run locally
 
 ```sh
 git clone https://github.com/Engazan/KimaiTray.git
 cd KimaiTray
-npm install
+npm ci
 npm run tauri dev
 ```
 
 The tray icon appears in your menu bar / system tray. Click it to open the popup.
 
-## Kimai API Token Setup
+### Build packages
 
-1. Log into your Kimai instance
-2. Go to your profile (click your avatar) -> **API Access**
-3. Click **Create** to generate a new API token
-4. Copy the token
-5. In KimaiTray, click the tray icon -> **Settings** -> **Connection**
-6. Enter your Kimai URL (e.g. `https://kimai.example.com`) and paste the token
-7. Click **Test & Save**
-
-> Token permissions depend on your Kimai role. Admin or Team Lead roles provide full API access.
-
-## Building for Production
+The default build creates signed updater artifacts. Set
+`TAURI_SIGNING_PRIVATE_KEY` in your shell environment before building packages.
+To check a local build without packaging, run
+`npm run tauri build -- --debug --no-bundle`.
 
 ```sh
-# Build for the current platform
+# Build packages with updater artifacts for the current platform
 npm run tauri build
 
 # Build frontend only (staging/production mode)
@@ -243,13 +283,18 @@ npm run build:staging
 npm run build:prod
 ```
 
-### Output locations
+Bundles are in `src-tauri/target/release/bundle/`. With an explicit
+`--target <triple>`, look in `src-tauri/target/<triple>/release/bundle/`.
 
-| Platform | Artifacts |
-|----------|-----------|
-| macOS | `src-tauri/target/release/bundle/dmg/` and `.app` |
-| Windows | `src-tauri/target/release/bundle/nsis/` |
-| Linux | `src-tauri/target/release/bundle/appimage/`, `deb/` |
+| Platform | Bundle subdirectories |
+|----------|----------------------|
+| macOS | `dmg/`, `macos/` |
+| Windows | `nsis/`, `msi/` |
+| Linux | `appimage/`, `deb/`, `rpm/` |
+
+Run `npm run check` for version and translation checks, lint, tests with
+coverage and the frontend build. See [Contributing](CONTRIBUTING.md) for the
+full local checks.
 
 ## Environment Configuration
 
@@ -277,7 +322,7 @@ src/                    # React frontend
   services/             # Timer operations
   tray/                 # Popup workflows, keyboard navigation and UI helpers
   settings/             # Settings UI & service
-  windows/              # TrayPopup & Settings windows
+  windows/              # Tray popup, Settings, reminder and What's New windows
   shared/i18n/          # Translations (6 languages)
   utils/                # Logger, time formatting
 src-tauri/              # Tauri / Rust backend
@@ -293,16 +338,22 @@ src-tauri/              # Tauri / Rust backend
   tauri.conf.json       # App metadata & bundle config
   capabilities/         # Permission declarations
   icons/                # App icons (icns, ico, png)
+web/                    # Project landing page
+contracts/              # Frontend-to-Rust IPC contract
+tempermonkey/           # GitLab userscript and tests
 ```
 
 ## Logging
 
-**Rust side**: Uses `tauri-plugin-log` — writes to stdout, log directory, and webview console.
-- macOS logs: `~/Library/Logs/eu.engazan.kimaitray/`
-- Linux logs: `~/.local/share/eu.engazan.kimaitray/logs/`
-- Windows logs: `%APPDATA%/eu.engazan.kimaitray/logs/`
+The Rust logger writes to standard output, the webview console and the
+platform log directory.
 
-**Frontend**: Import `logger` from `src/utils/logger.ts`. Log level controlled by `VITE_LOG_LEVEL`.
+- macOS uses `~/Library/Logs/eu.engazan.kimaitray/`.
+- Linux uses `$XDG_DATA_HOME/eu.engazan.kimaitray/logs/`. The default data directory is `~/.local/share/`.
+- Windows uses `%LOCALAPPDATA%\eu.engazan.kimaitray\logs\`.
+
+In the frontend, import `logger` from `src/utils/logger.ts`. Set the minimum
+frontend log level with `VITE_LOG_LEVEL`.
 
 ```ts
 import { logger } from "./utils/logger";
@@ -311,40 +362,42 @@ logger.info("Timer started");
 
 ## Auto-Updates
 
-KimaiTray checks for updates on startup via GitHub Releases. When a new version is available, an update banner appears in the tray popup.
+KimaiTray checks GitHub Releases for updates on startup. **Automatic updates**
+is on by default. Change it or select **Check for updates** under **Settings →
+General**. When automatic installation is off, the tray popup offers to install
+an available update. **What's new** opens once per installed version after an
+in-app update.
 
-**Setup for CI signing** (one-time):
-
-1. The signing keys are already generated. The public key is in `tauri.conf.json` -> `plugins.updater.pubkey`
-2. Add the private key content (`src-tauri/signer.key`) as a GitHub Secret named `TAURI_SIGNING_PRIVATE_KEY`
-3. If the key has a password, also add `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
-
-The CI workflow automatically signs artifacts and generates `latest.json` on tagged releases.
-
-**To regenerate keys** (invalidates all previous versions):
-```sh
-npx tauri signer generate -w ./src-tauri/signer.key --ci
-```
-Update the `pubkey` in `tauri.conf.json` with the new public key.
-
-See the [Tauri Updater docs](https://tauri.app/plugin/updater/) for details.
+The release workflow signs updater artifacts and generates `latest.json` for
+tagged releases. Set the matching private key in the
+`TAURI_SIGNING_PRIVATE_KEY` secret. Set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`
+if the key is password-protected. Installed copies verify updates with the
+public key in `src-tauri/tauri.conf.json` under `plugins.updater.pubkey`.
+Existing installs need a manual upgrade if a release changes this public key
+and signs its updater artifacts with the new key. See the
+[Tauri Updater documentation](https://tauri.app/plugin/updater/) for signing details.
 
 ## CI/CD
 
-GitHub Actions workflow at `.github/workflows/build.yml`:
+[Verify](.github/workflows/verify.yml) runs on pull requests and pushes to
+`main`. It checks the frontend and Rust code, runs dependency audits with
+`npm audit` and `cargo audit`, and builds the desktop app on all three
+platforms.
 
-- Build & Release triggers on version tags (`v*`) and manual `workflow_dispatch` runs
-- Verification also runs on pushes to `main` and pull requests via `.github/workflows/verify.yml`
-- Cross-platform matrix: macOS (ARM + Intel), Linux, Windows
-- On version tags (`v*`), creates a draft GitHub Release with all platform artifacts
+[Build & Release](.github/workflows/build.yml) runs verification before
+building packages for macOS (Apple silicon and Intel), Windows (x64) and Linux
+(x86-64). A manual run uploads workflow artifacts. A version tag creates a
+draft GitHub release with notes from [CHANGELOG.md](CHANGELOG.md).
 
-To release (replace `X.Y.Z` with the version from `package.json`):
+To prepare a release, run `npm run version:check`. Then create and push the
+tag for the version in `package.json`.
+
 ```sh
 git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-Then review and publish the draft release on GitHub.
+Review and publish the draft release on GitHub.
 
 ## Troubleshooting
 
@@ -360,13 +413,25 @@ chmod +x KimaiTray_*.AppImage
 ```
 
 **Windows: WebView2 missing**
-The NSIS installer bundles a WebView2 bootstrapper. If you built manually, install [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
+The packaged installer can download the WebView2 bootstrapper. For a local
+build, install the [WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/).
 
 **Connection test says the server redirects to another address**
 KimaiTray does not follow redirects to a different address, so your API token is never sent anywhere else. Use the address the message suggests, typically `https://` instead of `http://`.
 
 **Connection fails with 401**
-Your API token may have expired or lack permissions. Generate a new one in Kimai -> Profile -> API Access.
+Check the Kimai base URL and API token. If the token has expired, create a new
+one in your Kimai user profile and use **Test & Save** in KimaiTray.
+
+**Connection test reports a TLS, DNS or timeout error**
+For a TLS error, check the server certificate and hostname. For a DNS error,
+check the URL and whether the hostname resolves from your desktop. For a
+timeout, check that you can reach the server from the same network.
+
+**Linux: OS credential store is unavailable**
+Start or unlock your desktop's Secret Service implementation, then retry
+**Test & Save**. See the [security policy](SECURITY.md) for credential storage
+and vulnerability reporting.
 
 **Idle detection not working on Linux**
 Idle detection uses `xprintidle` on X11 and the GNOME Mutter or KDE KIdleTime
@@ -377,14 +442,14 @@ sudo apt install xprintidle
 
 ### Linux: Tray Icon
 
-- KimaiTray uses AppIndicator in **Wayland** sessions.
+- KimaiTray uses AppIndicator in **Wayland** sessions and on some **X11** desktops, including GNOME.
 - **GNOME** _may_ need an AppIndicator extension to display the tray icon.
 - **Cinnamon**, **Xfce** and **MATE** use legacy GTK tray icons under **X11**.
 
-#### Wayland AppIndicator
+#### AppIndicator controls
 
-- Tauri does not expose direct left/right clicks on tray icons. Therefore, left/right click both open the tray menu.
-- As a workaround, **middle-click** opens the KimaiTray popup/window.
+- A left or right click opens the tray menu. Select **Show/Hide** to toggle the popup or detached window.
+- On tray hosts that support secondary activation, **middle-click** toggles the popup or detached window.
 
 ## License
 
