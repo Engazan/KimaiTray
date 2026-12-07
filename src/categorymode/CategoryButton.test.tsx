@@ -7,6 +7,13 @@ import CategoryButton from "./CategoryButton";
 afterEach(() => cleanup());
 
 describe("category button states", () => {
+  it("allows a long project label to wrap without spaces", () => {
+    const label = "2026_Lab_Smith_ProteinStudy_PreScreen";
+    render(<CategoryButton label={label} wrapLabel onClick={vi.fn()} />);
+
+    expect(screen.getByText(label).classList.contains("wrap-anywhere")).toBe(true);
+  });
+
   it("renders visual identity and dispatches drilldown", () => {
     const onClick = vi.fn();
     render(

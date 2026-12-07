@@ -539,6 +539,7 @@ export default function NewTaskForm({
           <FieldLabel htmlFor={projectControlId} required>{t("newTask.project")}</FieldLabel>
           <SearchableSelect
             id={projectControlId}
+              wrapOptions
             options={filteredProjects.map((p) => ({
               value: p.id,
               label: p.name,

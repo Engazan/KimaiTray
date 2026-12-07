@@ -2,6 +2,7 @@ import { CategoryPictogram, categoryColorValue, type CategoryColor, type Categor
 
 interface CategoryButtonProps {
   label: string;
+  wrapLabel?: boolean;
   /** Secondary line: mapped activity name, or a warning message. */
   sublabel?: string;
   onClick: () => void;
@@ -19,6 +20,7 @@ interface CategoryButtonProps {
 // categories (drilldown) and leaf subcategories (start / project step).
 export default function CategoryButton({
   label,
+  wrapLabel,
   sublabel,
   onClick,
   disabled,
@@ -56,7 +58,9 @@ export default function CategoryButton({
       )}
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-1.5">
-          <span className="text-[13px] font-medium text-gray-700 dark:text-gray-200 truncate">
+          <span className={`text-[13px] font-medium text-gray-700 dark:text-gray-200 ${
+            wrapLabel ? "wrap-anywhere" : "truncate"
+          }`}>
             {label}
           </span>
         </div>

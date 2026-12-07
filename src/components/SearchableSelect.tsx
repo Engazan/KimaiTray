@@ -39,6 +39,7 @@ interface SearchableSelectProps<T extends OptionValue> {
   disabled?: boolean;
   allowEmpty?: boolean;
   emptyLabel?: string;
+  wrapOptions?: boolean;
   /** Opens the search input whenever this value changes to a positive number. */
   focusRequest?: number;
 }
@@ -52,6 +53,7 @@ export default function SearchableSelect<T extends OptionValue>({
   disabled,
   allowEmpty,
   emptyLabel,
+  wrapOptions,
   focusRequest = 0,
 }: SearchableSelectProps<T>) {
   const { t } = useTranslation();
@@ -188,6 +190,7 @@ export default function SearchableSelect<T extends OptionValue>({
         <span className="flex items-center gap-2 min-w-0">
           {hasValue && selected?.color && <Dot color={selected.color} />}
           <span
+            title={selectedLabel ?? undefined}
             className={`truncate ${
               hasValue
                 ? "text-gray-700 dark:text-gray-300"
@@ -290,7 +293,9 @@ export default function SearchableSelect<T extends OptionValue>({
                     } ${opt.value === value ? "font-medium" : ""}`}
                   >
                     {hasColors && <Dot color={opt.color} />}
-                    <span className="truncate">{opt.label}</span>
+                    <span className={wrapOptions ? "wrap-anywhere" : "truncate"}>
+                      {opt.label}
+                    </span>
                   </button>
                 </Fragment>
               );

@@ -14,7 +14,7 @@ vi.mock("./contextMenu", () => ({ showContextMenu: vi.fn(), separator: () => ({ 
 afterEach(() => cleanup());
 
 const base = {
-  key: "1-2", projectId: 1, activityId: 2, project: "Nav Project", activity: "Work", customer: "",
+  key: "1-2", projectId: 1, activityId: 2, project: "2026_Lab_Smith_ProteinStudy_PreScreen", activity: "Work", customer: "",
   description: "", tags: [], projectColor: "", activityColor: "", customerColor: "",
 };
 const recent = { ...base, timesheetId: 5, lastUsed: "1h" } as RecentTask;
@@ -33,6 +33,7 @@ describe("navigable task rows", () => {
     const { rerender } = render(renderRow({ onStartWithChanges }));
     const row = document.querySelector<HTMLElement>("[data-nav-item]")!;
     expect(screen.getByRole("listitem")).toBeTruthy();
+    expect(screen.getByTitle(base.project).textContent).toBe(base.project);
 
     fireEvent.keyDown(row, { key: "Enter" });
     expect(onStartWithChanges).not.toHaveBeenCalled();

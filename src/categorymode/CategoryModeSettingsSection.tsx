@@ -445,6 +445,7 @@ export default function CategoryModeSettingsSection({ connectionId, url, name }:
         >
           <SearchableSelect
             options={projectOptions}
+            wrapOptions
             value={config.defaultProjectId}
             onChange={(v) => updateConfig({ ...config, defaultProjectId: v })}
             placeholder={t("categoryMode.selectDefaultProject")}
@@ -696,6 +697,7 @@ export default function CategoryModeSettingsSection({ connectionId, url, name }:
                             </span>
                             <SearchableSelect
                               options={projectOptions}
+                              wrapOptions
                               value={leaf.autoProjectId ?? null}
                               onChange={(v) => updateLeaf(ci, li, { autoProjectId: v })}
                               placeholder={t("categoryMode.selectAutoProject")}

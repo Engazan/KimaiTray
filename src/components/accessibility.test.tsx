@@ -25,6 +25,28 @@ function renderLocalized(node: React.ReactNode) {
 }
 
 describe("accessible custom controls", () => {
+  it("wraps long project options and exposes the full selected name on hover", async () => {
+    const user = userEvent.setup();
+    const projectName = "2026_Lab_Smith_ProteinStudy_PreScreen";
+    renderLocalized(
+      <SearchableSelect
+        options={[{ value: 1, label: projectName }]}
+        value={1}
+        onChange={vi.fn()}
+        placeholder="Choose project"
+        wrapOptions
+      />,
+    );
+
+    const selectedLabel = screen.getByTitle(projectName);
+    expect(selectedLabel.textContent).toBe(projectName);
+    expect(selectedLabel.classList.contains("truncate")).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: projectName }));
+    const option = screen.getByRole("option", { name: projectName });
+    expect(option.querySelector(".wrap-anywhere")?.textContent).toBe(projectName);
+  });
+
   it("supports keyboard filtering and selection in SearchableSelect", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

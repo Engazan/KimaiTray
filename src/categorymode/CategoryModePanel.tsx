@@ -383,6 +383,7 @@ export default function CategoryModePanel({
                 <CategoryButton
                   key={p.id}
                   label={p.name}
+                  wrapLabel
                   onClick={() => startLeaf(pendingLeaf, p.id)}
                   disabled={disabled}
                   isStarting={startingKey === pendingLeaf.id}

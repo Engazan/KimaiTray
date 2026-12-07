@@ -110,7 +110,10 @@ export default function RecentTaskItem({
 
         <div className="flex-1 min-w-0 text-left">
           <div className="flex items-baseline gap-1.5">
-            <span className="text-xs font-medium text-gray-700 dark:text-gray-300 truncate">
+            <span
+              className="text-xs font-medium text-gray-700 dark:text-gray-300 truncate"
+              title={task.project}
+            >
               {task.project}
             </span>
             <span className="text-[10px] text-gray-500 dark:text-gray-400 shrink-0">

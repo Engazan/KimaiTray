@@ -35,8 +35,8 @@ vi.mock("./categoryLastActivityStore", () => ({
 vi.mock("../api/projectApi", () => ({ getProjects: mocks.getProjects }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: ({ queryFn, enabled }: any) => { if (enabled) void queryFn(); return { data: mocks.projects, isLoading: mocks.projectsLoading }; } }));
 vi.mock("./CategoryButton", () => ({
-  default: ({ label, sublabel, onClick, disabled, isStarting }: any) => (
-    <button type="button" onClick={onClick} disabled={disabled} data-starting={isStarting ? "yes" : "no"}>
+  default: ({ label, sublabel, wrapLabel, onClick, disabled, isStarting }: any) => (
+    <button type="button" onClick={onClick} disabled={disabled} data-starting={isStarting ? "yes" : "no"} data-wrap-label={wrapLabel ? "yes" : "no"}>
       {label}{sublabel ? `:${sublabel}` : ""}
     </button>
   ),
@@ -160,13 +160,17 @@ describe("CategoryModePanel", () => {
   it("selects and filters valid projects for project-required leaves", async () => {
     const user = userEvent.setup();
     const startTask = vi.fn().mockResolvedValue({ id: 1 });
+    const projectName = "2026_Lab_Smith_ProteinStudy_PreScreen";
+    mocks.projects[1].name = projectName;
     render(<CategoryModePanel {...props(startTask)} startingKey="project" />);
     await user.click(screen.getByRole("button", { name: "Work" }));
     await user.click(screen.getByRole("button", { name: "Project task" }));
     expect(screen.queryByRole("button", { name: "Alpha" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Beta Project" }).dataset.starting).toBe("yes");
-    fireEvent.change(screen.getByPlaceholderText("categoryMode.searchProject"), { target: { value: "beta" } });
-    await user.click(screen.getByRole("button", { name: "Beta Project" }));
+    const projectButton = screen.getByRole("button", { name: projectName });
+    expect(projectButton.dataset.starting).toBe("yes");
+    expect(projectButton.dataset.wrapLabel).toBe("yes");
+    fireEvent.change(screen.getByPlaceholderText("categoryMode.searchProject"), { target: { value: "prescreen" } });
+    await user.click(screen.getByRole("button", { name: projectName }));
     await waitFor(() => expect(startTask).toHaveBeenCalledWith({ projectId: 11, activityId: 202, tags: undefined, label: "Project task" }, "project"));
   });
 
