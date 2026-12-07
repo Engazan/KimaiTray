@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.22.23] - 2026-12-07
+
+### New Features
+
+- **Edit time entries from earlier days** — use the arrows or calendar in Today to open an earlier day. Change the project or activity of a completed entry in the edit dialog. ([#55](https://github.com/Engazan/KimaiTray/issues/55))
+
+### Improvements
+
+- **Read long project names** — project names wrap in the project picker and in category mode. Hover over the selected value or a project name in Favorites or Recent tasks to see the full name. ([#53](https://github.com/Engazan/KimaiTray/issues/53))
+
+### Security
+
+- **Patched development dependency** — update `minimatch` to 11.0.10 to resolve an npm audit advisory. ([GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w))
+
+### Maintenance
+
+- Update frontend and Rust dependencies. Adapt Linux shutdown monitoring to the updated D-Bus bindings.
+- Run the Rust dependency audit directly in CI.
+- Refresh the README to match the current app and release process.
+
 ## [0.22.22] - 2026-11-24
 
 ### Improvements

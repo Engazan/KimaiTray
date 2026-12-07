@@ -2306,7 +2306,7 @@ dependencies = [
 
 [[package]]
 name = "kimaitray"
-version = "0.22.22"
+version = "0.22.23"
 dependencies = [
  "gdk",
  "gdk-pixbuf",
