@@ -623,6 +623,12 @@
     "showAll": "Show all"
   },
   "today": {
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "selectDay": "Select day",
+    "dayEmpty": "No time entries for this day",
+    "dayLoadError": "Could not load entries for this day",
+    "assignmentLoadError": "Could not load projects or activities.",
     "title": "Today",
     "empty": "No time entries today yet",
     "loadError": "Could not load today's entries",

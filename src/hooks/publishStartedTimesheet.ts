@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { extractId, type KimaiTimesheetEntry } from "../api/kimaiTypes";
-import { differenceInLocalCalendarDays, parseKimaiDate } from "../utils/time";
+import { differenceInLocalCalendarDays, parseKimaiDate, toKimaiLocal } from "../utils/time";
 
 /** Recent entries as Kimai lists them once `started` exists: it keeps only the
  * newest entry per project and activity, so `started` replaces that pair. */
@@ -42,12 +42,13 @@ export function publishStartedTimesheet(
   cacheScope: string,
   started: KimaiTimesheetEntry,
 ) {
+  const now = new Date();
   qc.setQueryData<KimaiTimesheetEntry[]>(
     ["recent-timesheets", cacheScope],
     (previous) => withRecentEntry(previous, started),
   );
   qc.setQueryData<KimaiTimesheetEntry[]>(
-    ["today-timesheets", cacheScope],
-    (previous) => withTodayEntry(previous, started),
+    ["today-timesheets", cacheScope, toKimaiLocal(now).slice(0, 10)],
+    (previous) => withTodayEntry(previous, started, now),
   );
 }

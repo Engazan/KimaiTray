@@ -75,4 +75,46 @@ describe("TodaySection gaps and timeline", () => {
     expect(screen.queryByRole("button", { name: /today.untracked/ })).toBeNull();
     expect(screen.queryByRole("img", { name: "today.timeline" })).toBeNull();
   });
+
+  it("can edit a prior day's entries and return to today without showing today's goal or gaps", () => {
+    const onSelectDay = vi.fn();
+    const onEditEntry = vi.fn();
+    renderSection({
+      day: "2026-09-23",
+      today: "2026-09-24",
+      onSelectDay,
+      onEditEntry,
+      onFillGap: vi.fn(),
+      dailyGoal: { requiredMinutes: 60, fullMinutes: 120, isTimerRunning: false },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "today.previousDay" }));
+    expect(onSelectDay).toHaveBeenLastCalledWith("2026-09-22");
+    fireEvent.click(screen.getByRole("button", { name: "today.nextDay" }));
+    expect(onSelectDay).toHaveBeenLastCalledWith("2026-09-24");
+    fireEvent.click(screen.getByRole("button", { name: "today.title" }));
+    expect(onSelectDay).toHaveBeenLastCalledWith("2026-09-24");
+
+    fireEvent.click(screen.getAllByRole("button", { name: /today.editEntryLabel/ })[1]);
+    expect(onEditEntry).toHaveBeenCalledWith(earlier);
+    expect(screen.queryByText("today.dailyGoal")).toBeNull();
+    expect(screen.queryByRole("button", { name: /today.untracked/ })).toBeNull();
+
+    fireEvent.click(screen.getByTitle("today.selectDay"));
+    const calendar = screen.getByRole("dialog");
+    expect((screen.getByRole("button", { name: "25" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(calendar.querySelector("input")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "20" }));
+    expect(onSelectDay).toHaveBeenLastCalledWith("2026-09-20");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("shows a retry or empty state for the selected day", () => {
+    const props = { day: "2026-09-23", today: "2026-09-24", onSelectDay: vi.fn(), entries: [] };
+    const { unmount } = renderSection({ ...props, isError: true });
+    expect(screen.getByText("today.dayLoadError")).toBeTruthy();
+    unmount();
+    renderSection(props);
+    expect(screen.getByText("today.dayEmpty")).toBeTruthy();
+  });
 });

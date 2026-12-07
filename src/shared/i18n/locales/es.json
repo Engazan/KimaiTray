@@ -623,6 +623,12 @@
     "showAll": "Mostrar todas"
   },
   "today": {
+    "previousDay": "Día anterior",
+    "nextDay": "Día siguiente",
+    "selectDay": "Seleccionar día",
+    "dayEmpty": "No hay registros para este día",
+    "dayLoadError": "No se han podido cargar los registros de este día",
+    "assignmentLoadError": "No se han podido cargar los proyectos o las actividades.",
     "title": "Hoy",
     "empty": "Aún no hay entradas de hoy",
     "loadError": "No se han podido cargar las entradas de hoy",

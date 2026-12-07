@@ -51,6 +51,7 @@ import { invalidateTimesheets } from "../hooks/invalidateTimesheets";
 import { useLanguageSync } from "../hooks/useLanguageSync";
 import { useUpdater } from "../hooks/useUpdater";
 import { getTimesheet } from "../api/timesheetApi";
+import { extractId } from "../api/kimaiTypes";
 import { logger } from "../utils/logger";
 import type { ActiveTimer, RecentTask, FavoriteTask, TodayEntry } from "../types";
 import type { ExternalIssue } from "../integrations/issues/types";
@@ -72,7 +73,7 @@ import { focusNavItem, usePopupKeyboardNav } from "../tray/usePopupKeyboardNav";
 import { useQuickFilter } from "../tray/useQuickFilter";
 
 export default function TrayPopup() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const [showNewTask, setShowNewTask] = useState(false);
   const [newTaskInitialValues, setNewTaskInitialValues] =
@@ -83,6 +84,7 @@ export default function TrayPopup() {
   const [recentCollapsed, setRecentCollapsed] = useState(false);
   const [todayCollapsed, setTodayCollapsed] = useState(false);
   const [editingEntry, setEditingEntry] = useState<TodayEntry | null>(null);
+  const closeEntryEditor = useCallback(() => setEditingEntry(null), []);
 
   useAppearance();
   useLanguageSync();
@@ -195,6 +197,11 @@ export default function TrayPopup() {
   );
 
   const today = useTodayTimesheets(client, isConfigured, refreshInterval);
+  const selectedDayLabel = today.day && today.isToday === false
+    ? new Date(`${today.day}T12:00`).toLocaleDateString(i18n?.language, {
+        day: "numeric", month: "short", year: "numeric",
+      })
+    : t("today.title");
   const dailyGoal = featureFlags.featureDailyGoal
     ? {
         requiredMinutes: featureFlags.dailyGoalMinutes,
@@ -526,16 +533,18 @@ export default function TrayPopup() {
       if (!client) return;
       try {
         const entry = await getTimesheet(client, task.timesheetId);
+        const projectId = extractId(entry.project);
+        const activityId = extractId(entry.activity);
         setEditingEntry({
           id: entry.id,
-          projectId: task.projectId,
-          activityId: task.activityId,
-          project: task.project,
+          projectId,
+          activityId,
+          project: projectId === task.projectId ? task.project : `Project #${projectId}`,
           projectColor: task.projectColor,
           activityColor: task.activityColor,
           customerColor: task.customerColor,
           customer: task.customer,
-          activity: task.activity,
+          activity: activityId === task.activityId ? task.activity : `Activity #${activityId}`,
           description: entry.description ?? task.description,
           tags: task.tags,
           metadata: getStringTimesheetMetadata(entry),
@@ -630,7 +639,7 @@ export default function TrayPopup() {
   const todayHeaderContextMenu = useCallback(
     (event: ReactMouseEvent<HTMLElement>) => {
       const entries: ContextMenuEntry[] = [
-        { text: t("contextMenu.refreshToday"), action: () => { void today.refetch(); } },
+        { text: t(today.isToday === false ? "common.refresh" : "contextMenu.refreshToday"), action: () => { void today.refetch(); } },
         ...(today.totalCount > 0
           ? [{
               text: today.sortAsc ? t("today.newestFirst") : t("today.oldestFirst"),
@@ -686,6 +695,9 @@ export default function TrayPopup() {
   );
 
   const todayContextProps = {
+    day: today.day,
+    today: today.today,
+    onSelectDay: today.selectDay,
     onRestartEntry: handleRestartTodayEntry,
     onToggleFavoriteEntry: handleToggleTodayFavorite,
     isFavoriteEntry: (entry: TodayEntry) => isFavorite(`${entry.projectId}-${entry.activityId}`),
@@ -1142,7 +1154,7 @@ export default function TrayPopup() {
                     <div data-flip-key="today-divider" className="mx-3 border-t border-gray-100 dark:border-gray-800" />
                     {/* Collapsible today section */}
                     <CollapsibleTraySection
-                      title={t("today.title")}
+                      title={selectedDayLabel}
                       detail={
                         today.totalCount > 0 ? (
                           <span className="text-[10px] tabular-nums text-gray-400 dark:text-gray-500">
@@ -1242,10 +1254,11 @@ export default function TrayPopup() {
 
       {editingEntry && (
         <TimesheetEditDialog
+          client={client}
           entry={editingEntry}
           customInputs={pluginCustomInputs}
           onSave={editCompletedTimesheet}
-          onClose={() => setEditingEntry(null)}
+          onClose={closeEntryEditor}
         />
       )}
 

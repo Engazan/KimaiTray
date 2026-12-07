@@ -53,15 +53,10 @@ export function toKimaiLocal(date: Date): string {
   );
 }
 
-export function getLocalDayRange(): { begin: string; end: string } {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  const date = `${year}-${month}-${day}`;
+export function getLocalDayRange(day = toKimaiLocal(new Date()).slice(0, 10)): { begin: string; end: string } {
   return {
-    begin: `${date}T00:00:00`,
-    end: `${date}T23:59:59`,
+    begin: `${day}T00:00:00`,
+    end: `${day}T23:59:59`,
   };
 }
 

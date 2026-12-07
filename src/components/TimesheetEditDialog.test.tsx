@@ -4,13 +4,15 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
-import { KimaiApiError } from "../api/kimaiClient";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { KimaiApiError, type KimaiClient } from "../api/kimaiClient";
 import i18n, { initPromise } from "../shared/i18n";
 import type { EditTimesheetPayload } from "../hooks/useEditTimesheet";
 import type { TodayEntry } from "../types";
 import TimesheetEditDialog from "./TimesheetEditDialog";
 
 beforeAll(async () => {
+  Element.prototype.scrollIntoView = vi.fn();
   await initPromise;
   await i18n.changeLanguage("en");
 });
@@ -60,6 +62,70 @@ async function changeEndHour(hour: string) {
 }
 
 describe("TimesheetEditDialog", () => {
+  it("requires a compatible activity after changing a finished entry's project", async () => {
+    const user = userEvent.setup();
+    const client = { cacheScope: "edit-connection" } as KimaiClient;
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(["projects", client.cacheScope], [
+      { id: 1, name: "Forest", visible: true },
+      { id: 3, name: "Lake", visible: true, globalActivities: false },
+    ]);
+    queryClient.setQueryData(["activities", client.cacheScope], [
+      { id: 2, name: "Work", project: 1, visible: true },
+      { id: 4, name: "Research", project: 3, visible: true },
+      { id: 5, name: "Admin", project: null, visible: true },
+    ]);
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <TimesheetEditDialog client={client} entry={entry} onSave={onSave} onClose={vi.fn()} />
+        </I18nextProvider>
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByLabelText("Project"));
+    await user.click(screen.getByRole("option", { name: "Lake" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Project"));
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    await user.click(screen.getByLabelText("Activity"));
+    expect(screen.queryByRole("option", { name: "Work" })).toBeNull();
+    expect(screen.queryByRole("option", { name: "Admin" })).toBeNull();
+    await user.click(screen.getByRole("option", { name: "Research" }));
+    await user.click(save);
+    expect(onSave).toHaveBeenCalledWith(42, { project: 3, activity: 4 });
+  });
+
+  it("keeps the original names if assignment options fail to load and retries both lists", async () => {
+    const user = userEvent.setup();
+    const get = vi.fn()
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValue([]);
+    const client = { cacheScope: "edit-connection", get } as unknown as KimaiClient;
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <TimesheetEditDialog client={client} entry={entry} onSave={onSave} onClose={vi.fn()} />
+        </I18nextProvider>
+      </QueryClientProvider>,
+    );
+
+    await screen.findByText("Could not load projects or activities.");
+    expect(screen.getByLabelText("Project").textContent).toBe("Forest");
+    expect(screen.getByLabelText("Activity").textContent).toBe("Work");
+    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText("Could not load projects or activities.")).toBeNull());
+    expect(get).toHaveBeenCalledTimes(4);
+    await user.click(screen.getByLabelText("Project"));
+    await user.click(screen.getByRole("option", { name: "Forest" }));
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("saves a changed end time and closes only after success", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const { onClose } = renderDialog(onSave);

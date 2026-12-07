@@ -1,6 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { KimaiApiError } from "../api/kimaiClient";
+import { useQuery } from "@tanstack/react-query";
+import { KimaiApiError, type KimaiClient } from "../api/kimaiClient";
+import { getProjects } from "../api/projectApi";
+import { getActivities } from "../api/activityApi";
 import type { TodayEntry } from "../types";
 import type { EditTimesheetPayload } from "../hooks/useEditTimesheet";
 import {
@@ -16,8 +19,111 @@ import {
   type TimesheetTimeEditError,
 } from "../utils/timesheetTimeEdit";
 import DateTimePicker from "./DateTimePicker";
+import SearchableSelect from "./SearchableSelect";
+
+interface Assignment {
+  projectId: number;
+  activityId: number | null;
+}
+
+function AssignmentFields({ client, entry, assignment, onChange, disabled }: {
+  client: KimaiClient;
+  entry: TodayEntry;
+  assignment: Assignment;
+  onChange: (assignment: Assignment) => void;
+  disabled: boolean;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const projects = useQuery({
+    queryKey: ["projects", client.cacheScope],
+    queryFn: () => getProjects(client),
+    staleTime: 5 * 60 * 1000,
+  });
+  const activities = useQuery({
+    queryKey: ["activities", client.cacheScope],
+    queryFn: () => getActivities(client),
+    staleTime: 5 * 60 * 1000,
+  });
+  const allowsGlobalActivities = (projectId: number) =>
+    projects.data?.find((project) => project.id === projectId)?.globalActivities !== false;
+  const projectOptions = (projects.data ?? [])
+    .filter((project) => project.visible !== false || project.id === entry.projectId)
+    .map((project) => ({ value: project.id, label: project.name, color: project["color-safe"] || project.color }));
+  if (!projectOptions.some((option) => option.value === entry.projectId)) {
+    projectOptions.unshift({ value: entry.projectId, label: entry.project, color: entry.projectColor });
+  }
+  const activityOptions = (activities.data ?? [])
+    .filter((activity) =>
+      (activity.visible !== false || activity.id === entry.activityId && assignment.projectId === entry.projectId) &&
+      (activity.project === assignment.projectId ||
+        activity.project === null && allowsGlobalActivities(assignment.projectId)))
+    .map((activity) => ({ value: activity.id, label: activity.name, color: activity["color-safe"] || activity.color }));
+  if (assignment.projectId === entry.projectId && !activityOptions.some((option) => option.value === entry.activityId)) {
+    activityOptions.unshift({ value: entry.activityId, label: entry.activity, color: entry.activityColor });
+  }
+
+  const changeProject = (projectId: number | null) => {
+    if (projectId !== null && projectId !== assignment.projectId) {
+      const activity = activities.data?.find(({ id }) => id === assignment.activityId);
+      onChange({
+        projectId,
+        activityId: activity && activity.visible !== false && (activity.project === projectId ||
+          activity.project === null && allowsGlobalActivities(projectId))
+          ? activity.id
+          : null,
+      });
+    }
+  };
+  const labelClass = "mb-1 block text-[10px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500";
+
+  return (
+    <>
+      <div>
+        <label htmlFor={`${id}-project`} className={labelClass}>{t("newTask.project")}</label>
+        <SearchableSelect
+          id={`${id}-project`}
+          options={projectOptions}
+          value={assignment.projectId}
+          onChange={changeProject}
+          placeholder={t("newTask.selectProject")}
+          disabled={disabled || projects.isLoading || activities.isLoading}
+          wrapOptions
+        />
+      </div>
+      <div>
+        <label htmlFor={`${id}-activity`} className={labelClass}>{t("newTask.activity")}</label>
+        <SearchableSelect
+          id={`${id}-activity`}
+          options={activityOptions}
+          value={assignment.activityId}
+          onChange={(activityId) => onChange({ ...assignment, activityId })}
+          placeholder={t("newTask.selectActivity")}
+          disabled={disabled || activities.isLoading}
+          wrapOptions
+        />
+      </div>
+      {(projects.isError || activities.isError) && (
+        <div role="status" className="flex items-center justify-between gap-2 text-[10px] text-gray-500 dark:text-gray-400">
+          <span>{t("today.assignmentLoadError")}</span>
+          <button
+            type="button"
+            className="focus-ring rounded text-[var(--accent)] hover:underline"
+            onClick={() => {
+              if (projects.isError) void projects.refetch();
+              if (activities.isError) void activities.refetch();
+            }}
+          >
+            {t("common.retry")}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
 
 interface TimesheetEditDialogProps {
+  client?: KimaiClient | null;
   entry: TodayEntry;
   customInputs?: readonly PluginCustomInputDefinition[];
   onSave: (id: number, payload: EditTimesheetPayload) => Promise<unknown>;
@@ -51,6 +157,7 @@ function apiErrorMessage(
 }
 
 export default function TimesheetEditDialog({
+  client,
   entry,
   customInputs = EMPTY_CUSTOM_INPUTS,
   onSave,
@@ -68,6 +175,10 @@ export default function TimesheetEditDialog({
   const [begin, setBegin] = useState(initial.begin);
   const [end, setEnd] = useState(initial.end);
   const [description, setDescription] = useState(entry.description);
+  const [assignment, setAssignment] = useState<Assignment>({
+    projectId: entry.projectId,
+    activityId: entry.activityId,
+  });
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const initialMetadata = useMemo(
@@ -84,10 +195,11 @@ export default function TimesheetEditDialog({
     setBegin(initial.begin);
     setEnd(initial.end);
     setDescription(entry.description);
+    setAssignment({ projectId: entry.projectId, activityId: entry.activityId });
     setError(null);
     setIsSaving(false);
     setMetadata(initialMetadata);
-  }, [entry.id, entry.description, initial.begin, initial.end, initialMetadata]);
+  }, [entry.id, entry.description, entry.projectId, entry.activityId, initial.begin, initial.end, initialMetadata]);
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
@@ -133,10 +245,14 @@ export default function TimesheetEditDialog({
   const metadataValid = customInputs.every((input) =>
     isValidCustomInputValue(input, metadata[input.metadataName] ?? ""),
   );
+  const projectChanged = assignment.projectId !== entry.projectId;
+  const { activityId } = assignment;
   const changed =
     begin !== initial.begin ||
     end !== initial.end ||
     description !== entry.description ||
+    projectChanged ||
+    activityId !== entry.activityId ||
     Object.keys(changedMetadata).length > 0;
   const beginDate = new Date(begin);
   const endDate = new Date(end);
@@ -156,7 +272,7 @@ export default function TimesheetEditDialog({
     setError(null);
   };
 
-  const submit = async () => {
+  const submit = async (activityId: number) => {
     const result = buildTimesheetTimeUpdate(entry, begin, end);
     if (!result.ok) {
       setError(validationMessage(result.error, t));
@@ -168,6 +284,8 @@ export default function TimesheetEditDialog({
     try {
       await onSave(entry.id, {
         ...result.payload,
+        ...(projectChanged ? { project: assignment.projectId } : {}),
+        ...(projectChanged || activityId !== entry.activityId ? { activity: activityId } : {}),
         ...(description !== entry.description ? { description } : {}),
         ...(Object.keys(changedMetadata).length > 0
           ? { metadata: changedMetadata }
@@ -216,6 +334,18 @@ export default function TimesheetEditDialog({
         </header>
 
         <div className="min-h-0 space-y-3 overflow-y-auto px-4 py-3">
+          {client && !entry.isRunning && (
+            <AssignmentFields
+              client={client}
+              entry={entry}
+              assignment={assignment}
+              onChange={(nextAssignment) => {
+                setAssignment(nextAssignment);
+                setError(null);
+              }}
+              disabled={isSaving}
+            />
+          )}
           <div>
             <label
               htmlFor={beginId}
@@ -339,8 +469,8 @@ export default function TimesheetEditDialog({
           </button>
           <button
             type="button"
-            onClick={() => void submit()}
-            disabled={!changed || !metadataValid || isSaving}
+            onClick={activityId === null ? undefined : () => void submit(activityId)}
+            disabled={!changed || !metadataValid || activityId === null || isSaving}
             className="rounded-md bg-[var(--accent)] px-3.5 py-1.5 text-[11px] font-medium text-white hover:bg-[var(--accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 disabled:opacity-40 dark:ring-offset-[#202020]"
           >
             {isSaving ? t("common.saving") : t("common.save")}

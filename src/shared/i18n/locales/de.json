@@ -623,6 +623,12 @@
     "showAll": "Alle anzeigen"
   },
   "today": {
+    "previousDay": "Vorheriger Tag",
+    "nextDay": "Nächster Tag",
+    "selectDay": "Tag auswählen",
+    "dayEmpty": "Keine Zeiteinträge für diesen Tag",
+    "dayLoadError": "Einträge für diesen Tag konnten nicht geladen werden",
+    "assignmentLoadError": "Projekte oder Tätigkeiten konnten nicht geladen werden.",
     "title": "Heute",
     "empty": "Noch keine Zeiteinträge heute",
     "loadError": "Heutige Einträge konnten nicht geladen werden",

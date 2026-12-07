@@ -623,6 +623,12 @@
     "showAll": "Zobrazit vše"
   },
   "today": {
+    "previousDay": "Předchozí den",
+    "nextDay": "Následující den",
+    "selectDay": "Vybrat den",
+    "dayEmpty": "V tento den nejsou žádné záznamy",
+    "dayLoadError": "Nepodařilo se načíst záznamy za tento den",
+    "assignmentLoadError": "Nepodařilo se načíst projekty nebo aktivity.",
     "title": "Dnes",
     "empty": "Zatím žádné záznamy",
     "loadError": "Nepodařilo se načíst dnešní záznamy",

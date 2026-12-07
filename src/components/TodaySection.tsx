@@ -1,11 +1,12 @@
 import { useTranslation } from "react-i18next";
 import type { TodayEntry, ColorMode } from "../types";
 import TodayEntryItem from "./TodayEntryItem";
-import { formatDuration, formatTime } from "../utils/time";
+import { formatDuration, formatTime, toKimaiLocal } from "../utils/time";
 import DailyGoalProgress from "./DailyGoalProgress";
 import TodayTimelineBar from "./TodayTimelineBar";
 import { computeTodayGaps, type TodayGap } from "../utils/todayGaps";
 import { Fragment, type MouseEvent as ReactMouseEvent, type MouseEventHandler } from "react";
+import DateTimePicker from "./DateTimePicker";
 
 export interface DailyGoalSettings {
   requiredMinutes: number;
@@ -14,6 +15,9 @@ export interface DailyGoalSettings {
 }
 
 interface TodaySectionProps {
+  day?: string;
+  today?: string;
+  onSelectDay?: (day: string) => void;
   entries: TodayEntry[];
   totalCount: number;
   totalDuration: number;
@@ -71,7 +75,16 @@ function GapRow({ gap, onFill }: { gap: TodayGap; onFill: (beginIso: string) => 
   );
 }
 
+function adjacentDay(day: string, offset: number) {
+  const date = new Date(`${day}T12:00`);
+  date.setDate(date.getDate() + offset);
+  return toKimaiLocal(date).slice(0, 10);
+}
+
 export default function TodaySection({
+  day,
+  today,
+  onSelectDay,
   entries,
   totalCount,
   totalDuration,
@@ -96,18 +109,65 @@ export default function TodaySection({
   onFillGap,
 }: TodaySectionProps) {
   const { t } = useTranslation();
+  const isToday = day === today;
   const gapsByEntry = new Map(
-    (onFillGap ? computeTodayGaps(entries) : []).map((gap) => [gap.beforeEntryId, gap]),
+    (isToday && onFillGap ? computeTodayGaps(entries) : []).map((gap) => [gap.beforeEntryId, gap]),
   );
 
   return (
     <div className="mt-1.5">
       {/* Header */}
-      <div data-flip-key="today-header" className="px-3 py-1.5 flex items-center justify-between" onContextMenu={onHeaderContextMenu}>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            {t("today.title")}
-          </span>
+      <div data-flip-key="today-header" className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5" onContextMenu={onHeaderContextMenu}>
+        <div className="flex flex-wrap items-center gap-x-2">
+          {day && today && onSelectDay ? (
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => onSelectDay(adjacentDay(day, -1))}
+                aria-label={t("today.previousDay")}
+                title={t("today.previousDay")}
+                className="focus-ring rounded p-1 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-white/10"
+              >
+                <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="m10 3-5 5 5 5" />
+                </svg>
+              </button>
+              <DateTimePicker
+                dateOnly
+                value={day}
+                maxDate={today}
+                onChange={onSelectDay}
+                buttonLabel={isToday ? t("today.title") : undefined}
+                buttonTitle={t("today.selectDay")}
+                className="focus-ring flex items-center gap-1 rounded px-1 py-0.5 text-[10px] font-semibold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/10"
+              />
+              <button
+                type="button"
+                onClick={() => onSelectDay(adjacentDay(day, 1))}
+                disabled={isToday}
+                aria-label={t("today.nextDay")}
+                title={t("today.nextDay")}
+                className="focus-ring rounded p-1 text-gray-500 enabled:hover:bg-gray-100 disabled:opacity-40 dark:text-gray-400 dark:enabled:hover:bg-white/10"
+              >
+                <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path d="m6 3 5 5-5 5" />
+                </svg>
+              </button>
+              {!isToday && (
+                <button
+                  type="button"
+                  onClick={() => onSelectDay(today)}
+                  className="focus-ring rounded px-1 py-0.5 text-[10px] text-[var(--accent)] hover:underline"
+                >
+                  {t("today.title")}
+                </button>
+              )}
+            </div>
+          ) : (
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+              {t("today.title")}
+            </span>
+          )}
           {totalCount > 0 && (
             <span className="text-[10px] tabular-nums text-gray-500 dark:text-gray-400">
               {formatDuration(totalDuration)}
@@ -142,7 +202,7 @@ export default function TodaySection({
         </div>
       )}
 
-      {dailyGoal && !isLoading && !isError && (
+      {isToday && dailyGoal && !isLoading && !isError && (
         <div data-flip-key="today-goal">
           <DailyGoalProgress
             totalDuration={totalDuration}
@@ -164,7 +224,7 @@ export default function TodaySection({
         ) : isError ? (
           <div className="px-2.5 py-3 text-center">
             <p className="text-[11px] text-gray-500 dark:text-gray-400 mb-1.5">
-              {t("today.loadError")}
+              {t(isToday ? "today.loadError" : "today.dayLoadError")}
             </p>
             <button
               type="button"
@@ -177,7 +237,7 @@ export default function TodaySection({
         ) : entries.length === 0 ? (
           <div className="px-2.5 py-3 text-center">
             <p className="text-[11px] text-gray-500 dark:text-gray-400">
-              {t("today.empty")}
+              {t(isToday ? "today.empty" : "today.dayEmpty")}
             </p>
           </div>
         ) : (

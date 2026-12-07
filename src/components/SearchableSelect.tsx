@@ -64,6 +64,7 @@ export default function SearchableSelect<T extends OptionValue>({
   const [search, setSearch] = useState("");
   const [highlightIndex, setHighlightIndex] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const handledFocusRequestRef = useRef(0);
@@ -139,6 +140,7 @@ export default function SearchableSelect<T extends OptionValue>({
       onChange(val);
       setOpen(false);
       setSearch("");
+      triggerRef.current?.focus();
     },
     [onChange],
   );
@@ -167,6 +169,7 @@ export default function SearchableSelect<T extends OptionValue>({
       e.stopPropagation();
       setOpen(false);
       setSearch("");
+      triggerRef.current?.focus();
     }
   };
 
@@ -176,6 +179,7 @@ export default function SearchableSelect<T extends OptionValue>({
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         onClick={() => {

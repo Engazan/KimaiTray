@@ -17,6 +17,10 @@ interface DateTimePickerProps {
   disabled?: boolean;
   className?: string;
   compact?: boolean;
+  dateOnly?: boolean;
+  maxDate?: string;
+  buttonLabel?: string;
+  buttonTitle?: string;
 }
 
 const POPUP_WIDTH = 240;
@@ -57,6 +61,10 @@ export default function DateTimePicker({
   disabled,
   className,
   compact,
+  dateOnly,
+  maxDate,
+  buttonLabel,
+  buttonTitle,
 }: DateTimePickerProps) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -74,7 +82,10 @@ export default function DateTimePicker({
     );
   }, [onClose]);
 
-  const parsed = useMemo(() => (value ? new Date(value) : null), [value]);
+  const parsed = useMemo(
+    () => value ? new Date(dateOnly ? `${value}T00:00` : value) : null,
+    [dateOnly, value],
+  );
   const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? new Date().getFullYear());
   const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? new Date().getMonth());
   const [hour, setHour] = useState(parsed ? pad(parsed.getHours()) : pad(new Date().getHours()));
@@ -203,7 +214,9 @@ export default function DateTimePicker({
     const h = parseInt(hour) || 0;
     const m = parseInt(minute) || 0;
     const d = new Date(viewYear, viewMonth, day, h, m);
-    onChange(toLocalISO(d));
+    const iso = toLocalISO(d);
+    onChange(dateOnly ? iso.slice(0, 10) : iso);
+    if (dateOnly) closePopup();
   };
 
   const updateTime = (newHour: string, newMinute: string) => {
@@ -255,11 +268,12 @@ export default function DateTimePicker({
       day: "numeric",
       month: "short",
       year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
+      ...(dateOnly ? {} : { hour: "2-digit", minute: "2-digit" }),
     });
     return fmt.format(parsed);
-  }, [parsed, locale]);
+  }, [parsed, locale, dateOnly]);
+
+  const nextMonthStart = toLocalISO(new Date(viewYear, viewMonth + 1, 1)).slice(0, 10);
 
   const textSize = compact ? "text-[11px]" : "text-[13px]";
   const py = compact ? "py-1" : "py-2";
@@ -275,6 +289,7 @@ export default function DateTimePicker({
           else setOpen(true);
         }}
         disabled={disabled}
+        title={buttonTitle}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={
@@ -283,7 +298,7 @@ export default function DateTimePicker({
         }
       >
         <span className={parsed ? "" : "text-gray-400 dark:text-gray-500"}>
-          {displayValue || "—"}
+          {buttonLabel ?? (displayValue || "—")}
         </span>
         <svg className="h-3.5 w-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
@@ -318,8 +333,9 @@ export default function DateTimePicker({
             <button
               type="button"
               onClick={nextMonth}
+              disabled={maxDate !== undefined && nextMonthStart > maxDate}
               aria-label={t("common.nextMonth")}
-              className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 transition-colors"
+              className="p-1 rounded-md enabled:hover:bg-gray-100 dark:enabled:hover:bg-white/10 text-gray-500 dark:text-gray-400 transition-colors disabled:opacity-40"
             >
               <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
@@ -351,9 +367,10 @@ export default function DateTimePicker({
                   key={day}
                   type="button"
                   onClick={() => selectDay(day)}
+                  disabled={maxDate !== undefined && dateStr > maxDate}
                   aria-selected={isSelected}
                   aria-current={isToday ? "date" : undefined}
-                  className={`h-7 w-7 mx-auto rounded-full text-[11px] font-medium transition-colors
+                  className={`h-7 w-7 mx-auto rounded-full text-[11px] font-medium transition-colors disabled:opacity-40
                     ${isSelected
                       ? "bg-[var(--accent)] text-white"
                       : isToday
@@ -367,44 +384,45 @@ export default function DateTimePicker({
             })}
           </div>
 
-          {/* Time + Now */}
-          <div className="flex items-center gap-2 px-3 py-2 border-t border-gray-100 dark:border-white/10">
-            <svg className="h-3.5 w-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={2}
-              value={hour}
-              onChange={(e) => {
-                const v = e.target.value.replace(/\D/g, "").slice(0, 2);
-                setHour(v);
-              }}
-              onBlur={() => updateTime(hour, minute)}
-              className="w-8 text-center text-[12px] font-mono rounded-md border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/[0.06] py-1 text-gray-700 dark:text-gray-300 focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
-            />
-            <span className="text-[12px] font-semibold text-gray-400">:</span>
-            <input
-              type="text"
-              inputMode="numeric"
-              maxLength={2}
-              value={minute}
-              onChange={(e) => {
-                const v = e.target.value.replace(/\D/g, "").slice(0, 2);
-                setMinute(v);
-              }}
-              onBlur={() => updateTime(hour, minute)}
-              className="w-8 text-center text-[12px] font-mono rounded-md border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/[0.06] py-1 text-gray-700 dark:text-gray-300 focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
-            />
-            <button
-              type="button"
-              onClick={selectNow}
-              className="ml-auto text-[10px] font-semibold text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors"
-            >
-              {t("common.now")}
-            </button>
-          </div>
+          {!dateOnly && (
+            <div className="flex items-center gap-2 px-3 py-2 border-t border-gray-100 dark:border-white/10">
+              <svg className="h-3.5 w-3.5 text-gray-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={2}
+                value={hour}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/\D/g, "").slice(0, 2);
+                  setHour(v);
+                }}
+                onBlur={() => updateTime(hour, minute)}
+                className="w-8 text-center text-[12px] font-mono rounded-md border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/[0.06] py-1 text-gray-700 dark:text-gray-300 focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
+              />
+              <span className="text-[12px] font-semibold text-gray-400">:</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={2}
+                value={minute}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/\D/g, "").slice(0, 2);
+                  setMinute(v);
+                }}
+                onBlur={() => updateTime(hour, minute)}
+                className="w-8 text-center text-[12px] font-mono rounded-md border border-gray-200 dark:border-white/15 bg-gray-50 dark:bg-white/[0.06] py-1 text-gray-700 dark:text-gray-300 focus:outline-none focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)]"
+              />
+              <button
+                type="button"
+                onClick={selectNow}
+                className="ml-auto text-[10px] font-semibold text-[var(--accent)] hover:text-[var(--accent-hover)] transition-colors"
+              >
+                {t("common.now")}
+              </button>
+            </div>
+          )}
         </div>
       ), document.body)}
     </div>

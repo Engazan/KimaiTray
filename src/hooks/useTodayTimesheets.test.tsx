@@ -64,7 +64,7 @@ describe("today timesheet derivation", () => {
     mocks.getTimesheets.mockResolvedValue([]);
 
     expect(options).toMatchObject({
-      queryKey: ["today-timesheets", "connection-a:1"],
+      queryKey: ["today-timesheets", "connection-a:1", "2026-08-12"],
       enabled: true,
       refetchInterval: 30_000,
       staleTime: 15_000,
@@ -80,6 +80,39 @@ describe("today timesheet derivation", () => {
         size: 50,
       }),
     );
+  });
+
+  it("loads every page for the selected local day and returns to today", async () => {
+    const { result } = renderHook(() => useTodayTimesheets(client, true, 30));
+    act(() => result.current.setExpanded(true));
+    act(() => result.current.selectDay("2026-08-11"));
+    expect(result.current).toMatchObject({ day: "2026-08-11", isToday: false, expanded: false });
+
+    const options = mocks.useQuery.mock.lastCall![0];
+    expect(options).toMatchObject({
+      queryKey: ["today-timesheets", "connection-a:1", "2026-08-11"],
+      refetchInterval: false,
+    });
+    const firstPage = Array.from({ length: 50 }, (_, index) => entry(index + 1, 8));
+    mocks.getTimesheets.mockResolvedValueOnce(firstPage).mockResolvedValueOnce([entry(51, 9)]);
+    await expect(options.queryFn()).resolves.toHaveLength(51);
+    expect(mocks.getTimesheets).toHaveBeenLastCalledWith(client, {
+      begin: "2026-08-11T00:00:00", end: "2026-08-11T23:59:59",
+      page: 2, orderBy: "begin", order: "DESC", size: 50,
+    });
+
+    act(() => result.current.selectDay("2026-08-13"));
+    expect(result.current.day).toBe("2026-08-11");
+    act(() => result.current.selectDay("2026-08-12"));
+    expect(result.current.isToday).toBe(true);
+  });
+
+  it("follows the local day across midnight", () => {
+    vi.setSystemTime(new Date(2026, 7, 12, 23, 59, 59));
+    const { result } = renderHook(() => useTodayTimesheets(client, true, 30));
+    expect(result.current.day).toBe("2026-08-12");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current.day).toBe("2026-08-13");
   });
 
   it("maps entities, totals durations and defaults to five newest entries", () => {

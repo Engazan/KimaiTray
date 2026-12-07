@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { KimaiTimesheetEntry } from "../api/kimaiTypes";
+import { toKimaiLocal } from "../utils/time";
 import {
   publishStartedTimesheet,
   withRecentEntry,
@@ -41,7 +42,23 @@ describe("publishing a started timesheet", () => {
     publishStartedTimesheet(qc, "c:1", { ...started, begin: new Date().toISOString() });
 
     expect(qc.getQueryData<KimaiTimesheetEntry[]>(["recent-timesheets", "c:1"])?.map((e) => e.id)).toEqual([9]);
-    expect(qc.getQueryData(["today-timesheets", "c:1"])).toBeUndefined();
+    expect(qc.getQueryData(["today-timesheets", "c:1", toKimaiLocal(new Date()).slice(0, 10)])).toBeUndefined();
     expect(qc.getQueryData(["recent-timesheets", "c:2"])).toBeUndefined();
+  });
+
+  it("publishes the new entry to today's dated list only", () => {
+    const qc = new QueryClient();
+    const date = new Date();
+    const today = toKimaiLocal(date).slice(0, 10);
+    date.setDate(date.getDate() - 1);
+    const yesterday = toKimaiLocal(date).slice(0, 10);
+    const newEntry = { ...started, begin: `${today}T09:00:00` };
+    qc.setQueryData(["today-timesheets", "c:1", today], []);
+    qc.setQueryData(["today-timesheets", "c:1", yesterday], [started]);
+
+    publishStartedTimesheet(qc, "c:1", newEntry);
+
+    expect(qc.getQueryData(["today-timesheets", "c:1", today])).toEqual([newEntry]);
+    expect(qc.getQueryData(["today-timesheets", "c:1", yesterday])).toEqual([started]);
   });
 });

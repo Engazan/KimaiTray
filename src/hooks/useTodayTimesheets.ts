@@ -3,14 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import type { KimaiClient } from "../api/kimaiClient";
 import { getTimesheets } from "../api/timesheetApi";
 import type { TodayEntry } from "../types";
-import { extractId } from "../api/kimaiTypes";
+import { extractId, type KimaiTimesheetEntry } from "../api/kimaiTypes";
 import { normalizeKimaiTags } from "../api/tagUtils";
-import { getLocalDayRange, parseKimaiDate } from "../utils/time";
+import { getLocalDayRange, parseKimaiDate, toKimaiLocal } from "../utils/time";
 import { useEntityLookup } from "./useEntityLookup";
 import { getStringTimesheetMetadata } from "../api/timesheetMeta";
 import { resolveEntityColors } from "../utils/colorMode";
 
 const DEFAULT_VISIBLE = 5;
+const PAGE_SIZE = 50;
 
 export function useTodayTimesheets(
   client: KimaiClient | null,
@@ -20,21 +21,49 @@ export function useTodayTimesheets(
   const enabled = !!client && isConfigured;
   const [sortAsc, setSortAsc] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [today, setToday] = useState(() => toKimaiLocal(new Date()).slice(0, 10));
+  const day = selectedDay ?? today;
+  const isToday = day === today;
+
+  useEffect(() => {
+    const midnight = new Date();
+    midnight.setHours(24, 0, 0, 0);
+    const timeout = window.setTimeout(
+      () => setToday(toKimaiLocal(new Date()).slice(0, 10)),
+      midnight.getTime() - Date.now(),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [today]);
+
+  useEffect(() => {
+    setSelectedDay(null);
+    setExpanded(false);
+  }, [client?.cacheScope]);
+
+  function selectDay(nextDay: string) {
+    if (nextDay > today || nextDay === day) return;
+    setSelectedDay(nextDay === today ? null : nextDay);
+    setExpanded(false);
+  }
 
   const timesheetsQ = useQuery({
-    queryKey: ["today-timesheets", client?.cacheScope],
-    queryFn: () => {
-      const { begin, end } = getLocalDayRange();
-      return getTimesheets(client!, {
-        begin,
-        end,
-        orderBy: "begin",
-        order: "DESC",
-        size: 50,
-      });
+    queryKey: ["today-timesheets", client?.cacheScope, day],
+    queryFn: async () => {
+      const { begin, end } = getLocalDayRange(day);
+      const entries = new Map<number, KimaiTimesheetEntry>();
+      for (let page = 1; ; page += 1) {
+        const batch = await getTimesheets(client!, {
+          begin, end, page, orderBy: "begin", order: "DESC", size: PAGE_SIZE,
+        });
+        const previousCount = entries.size;
+        for (const entry of batch) entries.set(entry.id, entry);
+        if (batch.length < PAGE_SIZE || entries.size === previousCount) break;
+      }
+      return [...entries.values()];
     },
     enabled,
-    refetchInterval: refreshIntervalSec * 1000,
+    refetchInterval: isToday ? refreshIntervalSec * 1000 : false,
     staleTime: 15_000,
   });
 
@@ -124,6 +153,10 @@ export function useTodayTimesheets(
   const hasMore = entries.length > DEFAULT_VISIBLE;
 
   return {
+    day,
+    today,
+    isToday,
+    selectDay,
     entries: visibleEntries,
     allEntries: entries,
     totalCount: entries.length,
