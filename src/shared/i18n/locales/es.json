@@ -733,6 +733,8 @@
     "copied": "¡Copiado!",
     "assigneeOnly": "Asignadas a mí",
     "assigneeOnlyDescription": "Mostrar solo las incidencias asignadas al usuario que ha iniciado sesión",
+    "authorOnly": "Creadas por mí",
+    "authorOnlyDescription": "Mostrar solo las incidencias creadas por el usuario que ha iniciado sesión",
     "filterLabels": "Filtrar por etiquetas",
     "filterLabelsDescription_include": "Mostrar solo las incidencias con las etiquetas seleccionadas. Comprueba primero la conexión para cargar las etiquetas disponibles.",
     "filterLabelsDescription_exclude": "Ocultar incidencias con las etiquetas seleccionadas. Prueba primero la conexión para cargar las etiquetas disponibles.",

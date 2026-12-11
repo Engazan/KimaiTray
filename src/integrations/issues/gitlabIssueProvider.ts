@@ -119,6 +119,20 @@ export function createGitLabProvider(
     return res.json() as Promise<unknown>;
   }
 
+  let cachedUsername: string | null = null;
+
+  async function getUsername(): Promise<string> {
+    if (cachedUsername) return cachedUsername;
+    const user = expectObject(
+      await request("/user"),
+      (value): value is { username: string } =>
+        isRecord(value) && typeof value.username === "string",
+      "GitLab user",
+    );
+    cachedUsername = user.username;
+    return cachedUsername;
+  }
+
   async function fetchExactIssue(path: string, iid: number): Promise<GitLabIssue | null> {
     try {
       return expectObject(await request(`${path}/${iid}`), isGitLabIssue, "GitLab issue");
@@ -157,6 +171,12 @@ export function createGitLabProvider(
       }
       if (config.assigneeOnly) {
         baseParams.scope = "assigned_to_me";
+        // GitLab accepts one scope only, so the author filter uses the username.
+        if (config.authorOnly) {
+          baseParams.author_username = await getUsername();
+        }
+      } else if (config.authorOnly) {
+        baseParams.scope = "created_by_me";
       }
       if (config.filterLabels?.length) {
         if (config.filterLabelsMode === "exclude") {

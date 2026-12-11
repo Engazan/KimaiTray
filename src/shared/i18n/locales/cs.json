@@ -733,6 +733,8 @@
     "copied": "Zkopírováno!",
     "assigneeOnly": "Přiřazené mně",
     "assigneeOnlyDescription": "Zobrazit pouze úkoly přiřazené přihlášenému uživateli",
+    "authorOnly": "Vytvořené mnou",
+    "authorOnlyDescription": "Zobrazit pouze úkoly, které vytvořil přihlášený uživatel",
     "filterLabels": "Filtrovat podle štítků",
     "filterLabelsDescription_include": "Zobrazit pouze úkoly s vybranými štítky. Nejprve otestujte připojení pro načtení dostupných štítků.",
     "filterLabelsDescription_exclude": "Skrýt úkoly, které mají některý z vybraných štítků. Nejprve otestujte připojení pro načtení dostupných štítků.",

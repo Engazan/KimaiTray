@@ -168,6 +168,9 @@ export function createGiteaProvider(
       if (config.assigneeOnly) {
         params.assigned_by = await getUsername();
       }
+      if (config.authorOnly) {
+        params.created_by = await getUsername();
+      }
 
       const isExclude = config.filterLabelsMode === "exclude";
       if (config.filterLabels?.length && !isExclude) {

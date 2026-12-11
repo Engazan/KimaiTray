@@ -163,6 +163,7 @@ export function createGitHubProvider(
       const exactPromise = issueNumber != null ? fetchExactIssue(issueNumber) : Promise.resolve(null);
       const textQuery = issueNumber != null ? String(issueNumber) : query;
       const assignee = config.assigneeOnly ? await getUsername() : "";
+      const author = config.authorOnly ? await getUsername() : "";
 
       const isExclude = config.filterLabelsMode === "exclude";
       const labelFilter = config.filterLabels?.length
@@ -172,9 +173,10 @@ export function createGitHubProvider(
       if (textQuery.length >= 2) {
         const stateFilter = config.defaultState === "all" ? "" : "+state:open";
         const assigneeFilter = assignee ? `+assignee:${assignee}` : "";
+        const authorFilter = author ? `+author:${author}` : "";
         const result = expectObject(
           await request("/search/issues", {
-            q: `${textQuery}+repo:${config.projectPathOrRepo}+is:issue${stateFilter}${assigneeFilter}${labelFilter}`,
+            q: `${textQuery}+repo:${config.projectPathOrRepo}+is:issue${stateFilter}${assigneeFilter}${authorFilter}${labelFilter}`,
             per_page: "20",
           }),
           isGitHubSearchResult,
@@ -192,6 +194,9 @@ export function createGitHubProvider(
       };
       if (assignee) {
         params.assignee = assignee;
+      }
+      if (author) {
+        params.creator = author;
       }
       if (config.filterLabels?.length && !isExclude) {
         params.labels = config.filterLabels.join(",");

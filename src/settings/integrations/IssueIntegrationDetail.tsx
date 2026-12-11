@@ -56,6 +56,7 @@ export const emptyIssueConfig: IssueIntegrationSettings = {
   projectPathOrRepo: "",
   defaultState: "opened",
   assigneeOnly: false,
+  authorOnly: false,
   syncTime: false,
   autoInsertUrl: false,
   autoInsertUrlTarget: DESCRIPTION_INPUT_TARGET,
@@ -606,6 +607,17 @@ export default function IssueIntegrationDetail({
               <Toggle
                 checked={config.assigneeOnly ?? false}
                 onChange={(v) => updateField("assigneeOnly", v)}
+                disabled={disabled}
+              />
+            </FieldGroup>
+            <FieldGroup
+              label={t("integrations.authorOnly")}
+              description={t("integrations.authorOnlyDescription")}
+              horizontal
+            >
+              <Toggle
+                checked={config.authorOnly ?? false}
+                onChange={(v) => updateField("authorOnly", v)}
                 disabled={disabled}
               />
             </FieldGroup>

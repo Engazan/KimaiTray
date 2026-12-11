@@ -10,6 +10,8 @@ export interface IssueIntegrationSettings {
   projectPathOrRepo: string;
   defaultState: IssueState;
   assigneeOnly: boolean;
+  /** Show only issues the authenticated user created. */
+  authorOnly?: boolean;
   syncTime: boolean;
   autoInsertUrl: boolean;
   /** Form input that receives the selected issue URL. Defaults to description. */

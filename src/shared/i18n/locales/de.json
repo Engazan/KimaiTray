@@ -733,6 +733,8 @@
     "copied": "Kopiert!",
     "assigneeOnly": "Mir zugewiesen",
     "assigneeOnlyDescription": "Nur Issues anzeigen, die dem angemeldeten Benutzer zugewiesen sind",
+    "authorOnly": "Von mir erstellt",
+    "authorOnlyDescription": "Nur Issues anzeigen, die der angemeldete Benutzer erstellt hat",
     "filterLabels": "Nach Labels filtern",
     "filterLabelsDescription_include": "Nur Issues mit ausgewählten Labels anzeigen. Testen Sie zuerst die Verbindung, um verfügbare Labels zu laden.",
     "filterLabelsDescription_exclude": "Issues mit ausgewählten Labels ausblenden. Testen Sie zuerst die Verbindung, um verfügbare Labels zu laden.",

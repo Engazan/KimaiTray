@@ -733,6 +733,8 @@
     "copied": "Copied!",
     "assigneeOnly": "Assigned to me",
     "assigneeOnlyDescription": "Show only issues assigned to the authenticated user",
+    "authorOnly": "Created by me",
+    "authorOnlyDescription": "Show only issues that the authenticated user created",
     "filterLabels": "Filter by labels",
     "filterLabelsDescription_include": "Show only issues with selected labels. Test the connection first to load available labels.",
     "filterLabelsDescription_exclude": "Hide issues that have any of the selected labels. Test the connection first to load available labels.",

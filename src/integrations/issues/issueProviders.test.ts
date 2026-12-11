@@ -266,6 +266,20 @@ describe("issue provider API boundaries", () => {
       expect(http.safeHttpFetch.mock.calls[1][0]).toContain("-label%3A%22wontfix%22");
     });
 
+    it("filters by author with search qualifier and list creator", async () => {
+      const settings = { ...config("github"), authorOnly: true };
+      http.safeHttpFetch
+        .mockResolvedValueOnce(response({ login: "me" }))
+        .mockResolvedValueOnce(response({ items: [githubIssue()] }))
+        .mockResolvedValueOnce(response([githubIssue()]));
+      const provider = createGitHubProvider(settings, "secret", "conn");
+      await provider.searchIssues("fix");
+      await provider.searchIssues("");
+      expect(http.safeHttpFetch.mock.calls[1][0]).toContain("author%3Ame");
+      expect(http.safeHttpFetch.mock.calls[1][0]).not.toContain("assignee");
+      expect(http.safeHttpFetch.mock.calls[2][0]).toContain("creator=me");
+    });
+
     it("loads included labels, repositories, and list filters", async () => {
       const settings = { ...config("github"), defaultState: "all" as const, filterLabels: ["bug"], filterLabelsMode: "include" as const };
       http.safeHttpFetch
@@ -330,6 +344,24 @@ describe("issue provider API boundaries", () => {
       expect(result).toEqual([expect.objectContaining({ author: "", timeEstimate: undefined, timeSpent: undefined })]);
       expect(http.safeHttpFetch.mock.calls[0][0]).toContain("scope=assigned_to_me");
       expect(http.safeHttpFetch.mock.calls[0][0]).toContain("not%5Blabels%5D=spam");
+    });
+
+    it("uses the created_by_me scope for the author filter", async () => {
+      const settings = { ...config("gitlab"), authorOnly: true };
+      http.safeHttpFetch.mockResolvedValueOnce(response([gitlabIssue()]));
+      await createGitLabProvider(settings, "secret", "conn").searchIssues("");
+      expect(http.safeHttpFetch.mock.calls[0][0]).toContain("scope=created_by_me");
+    });
+
+    it("combines assignee scope with the author username", async () => {
+      const settings = { ...config("gitlab"), assigneeOnly: true, authorOnly: true };
+      http.safeHttpFetch
+        .mockResolvedValueOnce(response({ username: "me" }))
+        .mockResolvedValueOnce(response([gitlabIssue()]));
+      await createGitLabProvider(settings, "secret", "conn").searchIssues("");
+      expect(String(http.safeHttpFetch.mock.calls[0][0])).toMatch(/\/user$/);
+      expect(http.safeHttpFetch.mock.calls[1][0]).toContain("scope=assigned_to_me");
+      expect(http.safeHttpFetch.mock.calls[1][0]).toContain("author_username=me");
     });
 
     it("merges, deduplicates, normalizes and limits long searches", async () => {
@@ -415,6 +447,15 @@ describe("issue provider API boundaries", () => {
       await expect(provider.searchIssues("find")).resolves.toEqual([expect.objectContaining({ id: 9, author: "" })]);
       await provider.searchIssues("");
       expect(http.safeHttpFetch.mock.calls.filter(([url]) => String(url).endsWith("/user")).length).toBe(1);
+    });
+
+    it("filters by author with created_by", async () => {
+      const settings = { ...config("gitea"), authorOnly: true };
+      http.safeHttpFetch
+        .mockResolvedValueOnce(response({ login: "me" }))
+        .mockResolvedValueOnce(response([giteaIssue()]));
+      await createGiteaProvider(settings, "secret", "conn").searchIssues("");
+      expect(http.safeHttpFetch.mock.calls[1][0]).toContain("created_by=me");
     });
 
     it("applies included labels and normalizes label colors and repos", async () => {

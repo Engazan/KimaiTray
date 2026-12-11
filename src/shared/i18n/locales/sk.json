@@ -733,6 +733,8 @@
     "copied": "Skopírované!",
     "assigneeOnly": "Priradené mne",
     "assigneeOnlyDescription": "Zobraziť len úlohy priradené prihlásenému používateľovi",
+    "authorOnly": "Vytvorené mnou",
+    "authorOnlyDescription": "Zobraziť len úlohy, ktoré vytvoril prihlásený používateľ",
     "filterLabels": "Filtrovať podľa štítkov",
     "filterLabelsDescription_include": "Zobraziť len úlohy s vybranými štítkami. Najskôr otestujte pripojenie na načítanie dostupných štítkov.",
     "filterLabelsDescription_exclude": "Skryť úlohy, ktoré majú niektorý z vybraných štítkov. Najskôr otestujte pripojenie na načítanie dostupných štítkov.",

@@ -312,6 +312,7 @@ const defaultIssueIntegration: IssueIntegrationSettings = {
   projectPathOrRepo: "",
   defaultState: "opened",
   assigneeOnly: false,
+  authorOnly: false,
   syncTime: false,
   autoInsertUrl: false,
   autoInsertUrlTarget: DESCRIPTION_INPUT_TARGET,
@@ -343,6 +344,7 @@ function normalizeIssueIntegrations(
         defaultIssueIntegration.defaultState,
       ),
       assigneeOnly: booleanValue(integrationValue.assigneeOnly, false),
+      authorOnly: booleanValue(integrationValue.authorOnly, false),
       syncTime: booleanValue(integrationValue.syncTime, false),
       autoInsertUrl: booleanValue(integrationValue.autoInsertUrl, false),
       autoInsertUrlTarget: stringValue(

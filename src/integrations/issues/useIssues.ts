@@ -39,6 +39,7 @@ export function useIssues(
       config?.projectPathOrRepo,
       config?.defaultState,
       config?.assigneeOnly,
+      config?.authorOnly,
       config?.filterLabelsMode,
       config?.filterLabels,
       debouncedSearch,
