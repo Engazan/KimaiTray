@@ -115,6 +115,34 @@ describe("today timesheet derivation", () => {
     expect(result.current.day).toBe("2026-08-13");
   });
 
+  it("uses the current day when the window regains focus after missing midnight", () => {
+    vi.setSystemTime(new Date(2026, 7, 12, 12));
+    const { result } = renderHook(() => useTodayTimesheets(client, true, 30));
+
+    vi.setSystemTime(new Date(2026, 7, 15, 23, 59, 59));
+    act(() => window.dispatchEvent(new Event("focus")));
+    expect(result.current).toMatchObject({ day: "2026-08-15", today: "2026-08-15", isToday: true });
+    expect(mocks.useQuery.mock.lastCall![0].queryKey).toEqual([
+      "today-timesheets", client.cacheScope, "2026-08-15",
+    ]);
+
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current.day).toBe("2026-08-16");
+  });
+
+  it("can return from history to the current day after a visibility change", () => {
+    vi.setSystemTime(new Date(2026, 7, 12, 12));
+    const { result } = renderHook(() => useTodayTimesheets(client, true, 30));
+    act(() => result.current.selectDay("2026-08-11"));
+
+    vi.setSystemTime(new Date(2026, 7, 15, 12));
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect(result.current).toMatchObject({ day: "2026-08-11", today: "2026-08-15", isToday: false });
+
+    act(() => result.current.selectDay(result.current.today));
+    expect(result.current).toMatchObject({ day: "2026-08-15", isToday: true });
+  });
+
   it("maps entities, totals durations and defaults to five newest entries", () => {
     mocks.useQuery.mockReturnValue({
       data: Array.from({ length: 6 }, (_, index) => entry(index + 1, index + 1, 60)),

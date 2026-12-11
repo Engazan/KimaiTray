@@ -27,14 +27,26 @@ export function useTodayTimesheets(
   const isToday = day === today;
 
   useEffect(() => {
-    const midnight = new Date();
-    midnight.setHours(24, 0, 0, 0);
-    const timeout = window.setTimeout(
-      () => setToday(toKimaiLocal(new Date()).slice(0, 10)),
-      midnight.getTime() - Date.now(),
-    );
-    return () => window.clearTimeout(timeout);
-  }, [today]);
+    let timeout: number;
+    const syncToday = () => {
+      window.clearTimeout(timeout);
+      const now = new Date();
+      setToday(toKimaiLocal(now).slice(0, 10));
+
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      timeout = window.setTimeout(syncToday, midnight.getTime() - now.getTime());
+    };
+
+    syncToday();
+    window.addEventListener("focus", syncToday);
+    document.addEventListener("visibilitychange", syncToday);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("focus", syncToday);
+      document.removeEventListener("visibilitychange", syncToday);
+    };
+  }, []);
 
   useEffect(() => {
     setSelectedDay(null);
