@@ -318,6 +318,8 @@
     "stopOnScreensaverDescription": "Den aktiven Timer sofort stoppen, wenn der macOS-Bildschirmschoner aktiviert wird",
     "stopOnShutdown": "Timer beim Herunterfahren oder Abmelden stoppen",
     "stopOnShutdownDescription": "Beim Herunterfahren oder Abmelden versuchen, alle laufenden Timer der aktuellen Kimai-Verbindung zu stoppen",
+    "stopOnSleep": "Timer bei Ruhezustand oder Hibernation stoppen",
+    "stopOnSleepDescription": "Stoppt alle laufenden Timer zu dem Zeitpunkt, an dem der Computer in den Ruhezustand oder die Hibernation ging. Sie werden nach dem Aufwachen gestoppt",
     "stopOnScreenLock": "Timer beim Sperren des Macs stoppen",
     "stopOnScreenLockDescription": "Den aktiven Timer sofort stoppen, wenn die macOS-Benutzersitzung gesperrt wird",
     "testReminder": "Leerlauf-Erinnerung testen",
@@ -594,7 +596,8 @@
     "notConfigured": "Nicht konfiguriert"
   },
   "notifications": {
-    "idleWhileTracking": "Sie waren {{minutes}} Min. inaktiv während \"{{project}}\" erfasst wurde"
+    "idleWhileTracking": "Sie waren {{minutes}} Min. inaktiv während \"{{project}}\" erfasst wurde",
+    "stoppedAfterSleep": "Timer um {{time}} gestoppt, weil der Computer im Ruhezustand war"
   },
   "tags": {
     "label": "Tags",

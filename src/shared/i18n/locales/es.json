@@ -318,6 +318,8 @@
     "stopOnScreensaverDescription": "Detener inmediatamente el temporizador activo cuando se active el salvapantallas de macOS",
     "stopOnShutdown": "Detener los temporizadores al apagar o cerrar sesión",
     "stopOnShutdownDescription": "Intentar detener todos los temporizadores activos de la conexión actual a Kimai al apagar o cerrar sesión",
+    "stopOnSleep": "Detener temporizadores al suspender o hibernar",
+    "stopOnSleepDescription": "Detiene todos los temporizadores activos en el momento en que el equipo se suspendió o hibernó. Se detienen cuando el equipo se reactiva",
     "stopOnScreenLock": "Detener el temporizador al bloquear el Mac",
     "stopOnScreenLockDescription": "Detener inmediatamente el temporizador activo cuando se bloquee la sesión de usuario de macOS",
     "testReminder": "Probar el recordatorio de inactividad",
@@ -594,7 +596,8 @@
     "notConfigured": "No configurado"
   },
   "notifications": {
-    "idleWhileTracking": "Has estado inactivo durante {{minutes}} minutos mientras se registraba \"{{project}}\""
+    "idleWhileTracking": "Has estado inactivo durante {{minutes}} minutos mientras se registraba \"{{project}}\"",
+    "stoppedAfterSleep": "Temporizador detenido a las {{time}} porque el equipo estaba suspendido"
   },
   "tags": {
     "label": "Etiquetas",

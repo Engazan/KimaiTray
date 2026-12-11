@@ -318,6 +318,8 @@
     "stopOnScreensaverDescription": "Okamžitě zastavit aktivní časovač po aktivaci spořiče obrazovky v macOS",
     "stopOnShutdown": "Zastavit časovače při vypnutí nebo odhlášení",
     "stopOnShutdownDescription": "Při vypnutí nebo odhlášení se aplikace pokusí zastavit všechny běžící časovače na aktuálním připojení ke Kimai",
+    "stopOnSleep": "Zastavit časovače při uspání nebo hibernaci",
+    "stopOnSleepDescription": "Zastaví všechny běžící časovače k času, kdy se počítač uspal nebo přešel do hibernace. Zastaví se po probuzení počítače",
     "stopOnScreenLock": "Zastavit časovač při zamknutí Macu",
     "stopOnScreenLockDescription": "Okamžitě zastavit aktivní časovač po zamknutí uživatelské relace v macOS",
     "testReminder": "Otestovat upozornění nečinnosti",
@@ -594,7 +596,8 @@
     "notConfigured": "Nenastaveno"
   },
   "notifications": {
-    "idleWhileTracking": "Byli jste neaktivní {{minutes}} min při sledování \"{{project}}\""
+    "idleWhileTracking": "Byli jste neaktivní {{minutes}} min při sledování \"{{project}}\"",
+    "stoppedAfterSleep": "Časovač byl zastaven v {{time}}, protože počítač spal"
   },
   "tags": {
     "label": "Štítky",

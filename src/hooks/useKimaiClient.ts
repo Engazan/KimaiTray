@@ -28,6 +28,7 @@ interface IdleSettings {
   showIdleNotification: boolean;
   stopTimerOnScreensaver: boolean;
   stopTimerOnScreenLock: boolean;
+  stopTimerOnSleep: boolean;
 }
 
 interface TimerReminderSettings {
@@ -87,6 +88,7 @@ const defaultIdleSettings: IdleSettings = {
   showIdleNotification: true,
   stopTimerOnScreensaver: false,
   stopTimerOnScreenLock: false,
+  stopTimerOnSleep: false,
 };
 
 const defaultTimerReminderSettings: TimerReminderSettings = {
@@ -200,6 +202,7 @@ export function useKimaiClient(): UseKimaiClientResult {
       showIdleNotification: s.showIdleNotification,
       stopTimerOnScreensaver: s.stopTimerOnScreensaver,
       stopTimerOnScreenLock: s.stopTimerOnScreenLock,
+      stopTimerOnSleep: s.stopTimerOnSleep,
     });
     setTimerReminderSettings({
       enabled: s.enableNoTimerReminder,

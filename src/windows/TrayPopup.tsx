@@ -64,6 +64,7 @@ import {
 import { useInstalledChangelog } from "../tray/useInstalledChangelog";
 import { useTrayPresentation } from "../tray/useTrayPresentation";
 import { useTraySystemEvents } from "../tray/useTraySystemEvents";
+import { useSleepTimerStop } from "../tray/useSleepTimerStop";
 import { useIdleTimerWorkflow } from "../tray/useIdleTimerWorkflow";
 import { useTrayDeepLinks } from "../tray/useTrayDeepLinks";
 import { useTimerIssueLink } from "../tray/useTimerIssueLink";
@@ -264,6 +265,7 @@ export default function TrayPopup() {
     client, timer, timers, idleSettings, openNewTask: openTaskAfterIdle,
     timerActionsDisabled: timerMutationBusy,
   });
+  useSleepTimerStop({ client, enabled: idleSettings.stopTimerOnSleep });
   const { deepLinkProcessing, deepLinkError, dismissDeepLinkError } = useTrayDeepLinks({
     client, activeConnectionId, connections, settingsReady, isConfigured,
     busy: timerMutationBusy || idleProcessing,

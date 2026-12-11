@@ -122,6 +122,8 @@ export interface AppSettings {
   stopTimerOnScreenLock: boolean;
   /** Try to stop running timers when the desktop session ends. */
   stopTimerOnShutdown: boolean;
+  /** Stop running timers at the moment the system went to sleep or hibernated. */
+  stopTimerOnSleep: boolean;
 
   enableNoTimerReminder: boolean;
   noTimerReminderMinutes: number;

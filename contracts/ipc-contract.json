@@ -22,6 +22,7 @@
     "stopTimerOnScreensaver",
     "stopTimerOnScreenLock",
     "stopTimerOnShutdown",
+    "stopTimerOnSleep",
     "enableNoTimerReminder",
     "noTimerReminderMinutes",
     "theme",

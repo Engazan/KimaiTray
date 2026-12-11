@@ -142,6 +142,17 @@ export default function IdleDetectionSection({ settings, update }: Props) {
             onChange={(value) => update("stopTimerOnShutdown", value)}
           />
         </SettingsRow>
+
+        <SettingsRow
+          label={t("idle.stopOnSleep")}
+          description={t("idle.stopOnSleepDescription")}
+        >
+          <Toggle
+            ariaLabel={t("idle.stopOnSleep")}
+            checked={settings.stopTimerOnSleep}
+            onChange={(value) => update("stopTimerOnSleep", value)}
+          />
+        </SettingsRow>
       </SettingsList>
 
       <SettingsList title={t("idle.statsTitle")}>

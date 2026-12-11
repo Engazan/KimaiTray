@@ -67,6 +67,7 @@ export const defaultSettings: AppSettings = {
   stopTimerOnScreensaver: false,
   stopTimerOnScreenLock: false,
   stopTimerOnShutdown: false,
+  stopTimerOnSleep: false,
 
   enableNoTimerReminder: false,
   noTimerReminderMinutes: 15,
@@ -465,6 +466,10 @@ export function mergeSettings(raw?: Partial<AppSettings> | null): AppSettings {
     stopTimerOnShutdown: booleanValue(
       value.stopTimerOnShutdown,
       defaultSettings.stopTimerOnShutdown,
+    ),
+    stopTimerOnSleep: booleanValue(
+      value.stopTimerOnSleep,
+      defaultSettings.stopTimerOnSleep,
     ),
     enableNoTimerReminder: booleanValue(
       value.enableNoTimerReminder,

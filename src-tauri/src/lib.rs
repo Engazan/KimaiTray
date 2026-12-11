@@ -3,6 +3,8 @@ mod idle;
 mod idle_stats;
 mod keychain;
 mod platform;
+#[cfg(desktop)]
+mod power;
 mod shortcuts;
 #[cfg(desktop)]
 mod shutdown;
@@ -250,6 +252,11 @@ pub fn run() {
             #[cfg(desktop)]
             if let Err(error) = shutdown::register(app.handle()) {
                 log::warn!("Failed to register system session end listener: {error}");
+            }
+
+            #[cfg(desktop)]
+            if let Err(error) = power::register(app.handle()) {
+                log::warn!("Failed to register system sleep listener: {error}");
             }
 
             #[cfg(any(target_os = "windows", target_os = "linux"))]

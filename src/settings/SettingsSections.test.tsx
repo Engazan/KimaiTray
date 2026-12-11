@@ -192,6 +192,8 @@ describe("reminder sections", () => {
     expect(update).toHaveBeenCalledWith("showIdleNotification", false);
     expect(update).toHaveBeenCalledWith("stopTimerOnScreensaver", true);
     expect(update).toHaveBeenCalledWith("stopTimerOnScreenLock", true);
+    await user.click(screen.getByRole("switch", { name: "idle.stopOnSleep" }));
+    expect(update).toHaveBeenCalledWith("stopTimerOnSleep", true);
     await waitFor(() => expect(mocks.showFullscreenReminder).toHaveBeenCalledWith(expect.objectContaining({
       kind: "idle", test: true, idleDurationSeconds: 420, processing: false,
     })));
