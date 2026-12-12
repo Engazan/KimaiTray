@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.22.24] - 2026-12-12
+
+### New Features
+
+- Stop active timers when the computer enters sleep or hibernation. ([#56](https://github.com/Engazan/KimaiTray/issues/56))
+- Filter issues by selecting those you created.
+
+### Bug Fixes
+
+- Refresh Today when the tray window regains focus.
+
+### Maintenance
+
+- Update npm and Rust dependencies.
+
 ## [0.22.23] - 2026-12-07
 
 ### New Features
