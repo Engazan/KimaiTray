@@ -148,3 +148,52 @@ describe("useSleepTimerStop", () => {
     expect(mocks.stopAtBoundary).toHaveBeenCalledOnce();
   });
 });
+
+describe("sleep stop retries", () => {
+  const wake = () => emit({ sleptAt: SLEPT_AT, wokeAt: WOKE_AT });
+
+  it("drops a pending stop when the setting is disabled", async () => {
+    mocks.getActive.mockRejectedValueOnce(new Error("offline"));
+    const { rerender } = renderHook(({ enabled }) => useSleepTimerStop({ client, enabled }), {
+      initialProps: { enabled: true },
+    });
+    wake();
+    await flush();
+    rerender({ enabled: false });
+    await act(async () => { await vi.advanceTimersByTimeAsync(SLEEP_STOP_RETRY_DELAY_MS); });
+    expect(mocks.getActive).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the earliest sleep time after a second wake and handles a notification failure", async () => {
+    mocks.getActive.mockRejectedValueOnce("offline").mockResolvedValueOnce([entry(1, "2026-12-11T09:00:00+0000")]);
+    mocks.notify.mockImplementationOnce(() => { throw new Error("unavailable"); });
+    renderHook(() => useSleepTimerStop({ client, enabled: true }));
+    wake();
+    await flush();
+    emit({ sleptAt: WOKE_AT, wokeAt: WOKE_AT + 1000 });
+    await flush();
+    expect(mocks.stopAtBoundary).toHaveBeenCalledWith(client, 1, new Date(SLEPT_AT), true);
+    expect(mocks.notify).toHaveBeenCalledOnce();
+  });
+
+  it("cancels the retry and ignores queued events after unmount", async () => {
+    mocks.getActive.mockRejectedValueOnce(new Error("offline"));
+    const { unmount } = renderHook(() => useSleepTimerStop({ client, enabled: true }));
+    emit(null);
+    wake();
+    await flush();
+    unmount();
+    wake();
+    await act(async () => { await vi.advanceTimersByTimeAsync(SLEEP_STOP_RETRY_DELAY_MS); });
+    expect(mocks.getActive).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not schedule a retry when a request fails after unmount", async () => {
+    mocks.getActive.mockRejectedValueOnce(new Error("offline"));
+    const { unmount } = renderHook(() => useSleepTimerStop({ client, enabled: true }));
+    wake();
+    unmount();
+    await flush();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

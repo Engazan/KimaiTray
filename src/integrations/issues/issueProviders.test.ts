@@ -357,8 +357,12 @@ describe("issue provider API boundaries", () => {
       const settings = { ...config("gitlab"), assigneeOnly: true, authorOnly: true };
       http.safeHttpFetch
         .mockResolvedValueOnce(response({ username: "me" }))
-        .mockResolvedValueOnce(response([gitlabIssue()]));
-      await createGitLabProvider(settings, "secret", "conn").searchIssues("");
+        .mockResolvedValueOnce(response([gitlabIssue()]))
+        .mockResolvedValueOnce(response([]));
+      const provider = createGitLabProvider(settings, "secret", "conn");
+      await provider.searchIssues("");
+      await provider.searchIssues("");
+      expect(http.safeHttpFetch.mock.calls[2][0]).toContain("author_username=me");
       expect(String(http.safeHttpFetch.mock.calls[0][0])).toMatch(/\/user$/);
       expect(http.safeHttpFetch.mock.calls[1][0]).toContain("scope=assigned_to_me");
       expect(http.safeHttpFetch.mock.calls[1][0]).toContain("author_username=me");
