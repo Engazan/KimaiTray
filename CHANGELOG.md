@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Bug Fixes
+
+- Allow KimaiTray to start on Linux if the system cannot register `kimaitray://` links. ([#58](https://github.com/Engazan/KimaiTray/issues/58))
+
 ## [0.22.24] - 2026-12-12
 
 ### New Features

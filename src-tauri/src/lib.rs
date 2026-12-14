@@ -262,7 +262,14 @@ pub fn run() {
             #[cfg(any(target_os = "windows", target_os = "linux"))]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                app.deep_link().register_all()?;
+                let registration = app.deep_link().register_all();
+                // Linux desktop tools can fail when they load libraries from the AppImage.
+                #[cfg(target_os = "linux")]
+                if let Err(error) = registration {
+                    log::warn!("Failed to register kimaitray:// links: {error}");
+                }
+                #[cfg(target_os = "windows")]
+                registration?;
             }
             // GTK needs a resizable native window to honor the fullscreen
             // request. Other platforms keep the original fixed borderless
