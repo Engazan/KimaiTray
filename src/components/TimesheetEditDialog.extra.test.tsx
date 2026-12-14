@@ -52,6 +52,48 @@ function setup(onSave: any = vi.fn().mockResolvedValue(undefined), current = ent
 }
 
 describe("TimesheetEditDialog extra behavior", () => {
+  it("moves only the end across midnight and preserves start seconds", async () => {
+    const user = userEvent.setup();
+    const { onSave } = setup(undefined, {
+      ...entry, beginIso: "2026-07-22T23:30:25", endIso: "2026-07-22T23:45:30",
+    });
+    const duration = screen.getByLabelText("Duration") as HTMLInputElement;
+    expect(duration.value).toBe("0:15:05");
+    await user.click(duration);
+    await user.keyboard("1:30");
+    expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("2026-07-23T01:00:25");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledWith(42, { end: "2026-07-23T01:00:25" });
+  });
+
+  it("accepts minutes and recalculates duration after manual time changes", () => {
+    setup();
+    const duration = screen.getByLabelText("Duration") as HTMLInputElement;
+    fireEvent.change(duration, { target: { value: "90" } });
+    fireEvent.blur(duration);
+    expect(duration.value).toBe("1:30");
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "2026-07-22T08:30" } });
+    expect(duration.value).toBe("2:00");
+    fireEvent.change(screen.getByLabelText("End time"), { target: { value: "2026-07-22T09:00" } });
+    expect(duration.value).toBe("0:30");
+  });
+
+  it("blocks malformed durations and ignores an unchanged duration", () => {
+    setup();
+    const duration = screen.getByLabelText("Duration");
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    fireEvent.change(duration, { target: { value: "60" } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Draft" } });
+    for (const value of ["", "-10", "1:60", "1:02:60", "1:"]) {
+      fireEvent.change(duration, { target: { value } });
+      expect(duration.getAttribute("aria-invalid")).toBe("true");
+      expect(save.disabled).toBe(true);
+    }
+    fireEvent.change(duration, { target: { value: "25:00" } });
+    expect(save.disabled).toBe(false);
+  });
+
   it("reports invalid date text and clears the error on change", async () => {
     const user = userEvent.setup();
     const { onSave } = setup();
@@ -134,7 +176,7 @@ describe("TimesheetEditDialog extra behavior", () => {
     );
     expect((screen.getByLabelText("Start time") as HTMLInputElement).value).toContain("2026-07-23T08:00");
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByText("1h 00m")).toBeTruthy();
+    expect((screen.getByLabelText("Duration") as HTMLInputElement).value).toBe("1:00");
     expect((screen.getByLabelText("Description") as HTMLTextAreaElement).value).toBe("Next entry");
   });
 });

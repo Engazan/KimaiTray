@@ -22,6 +22,33 @@ export function initialTimesheetTimeDraft(entry: TodayEntry): {
   };
 }
 
+// The date pickers show minutes. Keep the original seconds until a picker changes.
+export function effectiveTime(value: string, original: string | null): Date {
+  return original && value === toDateTimeLocalInput(original)
+    ? parseKimaiDate(original)
+    : new Date(value);
+}
+
+export function formatDurationInput(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  const rest = seconds % 60;
+  return `${hours}:${pad(minutes)}${rest ? ":" + pad(rest) : ""}`;
+}
+
+export function endFromDuration(begin: Date, input: string): string | null {
+  const value = input.trim();
+  const clock = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(value);
+  const seconds = clock
+    ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3] ?? 0)
+    : /^\d+$/.test(value) ? Number(value) * 60 : NaN;
+  const end = new Date(begin.getTime() + seconds * 1000);
+  if (!Number.isFinite(end.getTime()) || end.getFullYear() > 9999) return null;
+  return toKimaiLocal(end);
+}
+
 export function buildTimesheetTimeUpdate(
   entry: TodayEntry,
   beginValue: string,
@@ -32,8 +59,8 @@ export function buildTimesheetTimeUpdate(
   const initial = initialTimesheetTimeDraft(entry);
   const beginChanged = beginValue !== initial.begin;
   const endChanged = endValue !== initial.end;
-  const editedBegin = new Date(beginValue);
-  const editedEnd = new Date(endValue);
+  const editedBegin = effectiveTime(beginValue, entry.beginIso);
+  const editedEnd = effectiveTime(endValue, entry.endIso);
 
   if (
     !Number.isFinite(editedBegin.getTime()) ||
@@ -42,11 +69,7 @@ export function buildTimesheetTimeUpdate(
     return { ok: false, error: "invalid" };
   }
 
-  const effectiveBegin = beginChanged
-    ? editedBegin
-    : parseKimaiDate(entry.beginIso);
-  const effectiveEnd = endChanged ? editedEnd : parseKimaiDate(entry.endIso);
-  if (effectiveEnd.getTime() < effectiveBegin.getTime()) {
+  if (editedEnd.getTime() < editedBegin.getTime()) {
     return { ok: false, error: "endBeforeBegin" };
   }
 

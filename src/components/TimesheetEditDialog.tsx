@@ -12,9 +12,12 @@ import {
   isValidCustomInputValue,
   type PluginCustomInputDefinition,
 } from "../plugins/customInputs";
-import { formatDuration } from "../utils/time";
+import { parseKimaiDate, toKimaiLocal } from "../utils/time";
 import {
   buildTimesheetTimeUpdate,
+  effectiveTime,
+  endFromDuration,
+  formatDurationInput,
   initialTimesheetTimeDraft,
   type TimesheetTimeEditError,
 } from "../utils/timesheetTimeEdit";
@@ -167,13 +170,15 @@ export default function TimesheetEditDialog({
   const titleId = useId();
   const beginId = useId();
   const endId = useId();
+  const durationId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const isSavingRef = useRef(false);
   const initial = useMemo(() => initialTimesheetTimeDraft(entry), [entry]);
   const [begin, setBegin] = useState(initial.begin);
-  const [end, setEnd] = useState(initial.end);
+  const [manualEnd, setEnd] = useState(initial.end);
+  const [durationDraft, setDurationDraft] = useState<string | null>(null);
   const [description, setDescription] = useState(entry.description);
   const [assignment, setAssignment] = useState<Assignment>({
     projectId: entry.projectId,
@@ -194,6 +199,7 @@ export default function TimesheetEditDialog({
   useEffect(() => {
     setBegin(initial.begin);
     setEnd(initial.end);
+    setDurationDraft(null);
     setDescription(entry.description);
     setAssignment({ projectId: entry.projectId, activityId: entry.activityId });
     setError(null);
@@ -247,6 +253,14 @@ export default function TimesheetEditDialog({
   );
   const projectChanged = assignment.projectId !== entry.projectId;
   const { activityId } = assignment;
+  const beginDate = effectiveTime(begin, entry.beginIso);
+  const calculatedEnd = durationDraft === null ? null : endFromDuration(beginDate, durationDraft);
+  const durationInvalid = durationDraft !== null && calculatedEnd === null;
+  const end = calculatedEnd && entry.endIso && calculatedEnd === toKimaiLocal(parseKimaiDate(entry.endIso))
+    ? initial.end
+    : calculatedEnd ?? manualEnd;
+  const endDate = effectiveTime(end, entry.endIso);
+  const duration = formatDurationInput(Math.floor((endDate.getTime() - beginDate.getTime()) / 1000));
   const changed =
     begin !== initial.begin ||
     end !== initial.end ||
@@ -254,20 +268,14 @@ export default function TimesheetEditDialog({
     projectChanged ||
     activityId !== entry.activityId ||
     Object.keys(changedMetadata).length > 0;
-  const beginDate = new Date(begin);
-  const endDate = new Date(end);
-  const previewSeconds =
-    Number.isFinite(beginDate.getTime()) &&
-    Number.isFinite(endDate.getTime()) &&
-    endDate >= beginDate
-      ? Math.floor((endDate.getTime() - beginDate.getTime()) / 1000)
-      : null;
-
   const updateBegin = (value: string) => {
+    setEnd(end);
+    setDurationDraft(null);
     setBegin(value);
     setError(null);
   };
   const updateEnd = (value: string) => {
+    setDurationDraft(null);
     setEnd(value);
     setError(null);
   };
@@ -413,13 +421,30 @@ export default function TimesheetEditDialog({
             />
           </div>
 
-          <div className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
-            <span className="text-[11px] text-gray-500 dark:text-gray-400">
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
+            <label htmlFor={durationId} className="text-[11px] text-gray-500 dark:text-gray-400">
               {t("today.duration")}
+            </label>
+            <span id={`${durationId}-hint`} className={durationInvalid ? "text-[11px] text-red-500" : "text-[11px] text-gray-500 dark:text-gray-400"}>
+              1:30 = 90 min
             </span>
-            <span className="text-[12px] font-medium tabular-nums text-gray-700 dark:text-gray-200">
-              {previewSeconds === null ? "—" : formatDuration(previewSeconds)}
-            </span>
+            <input
+              id={durationId}
+              aria-describedby={`${durationId}-hint`}
+              aria-invalid={durationInvalid}
+              disabled={isSaving || !entry.endIso || !Number.isFinite(beginDate.getTime())}
+              value={durationDraft ?? duration}
+              placeholder="H:MM"
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => {
+                setDurationDraft(event.target.value);
+                setError(null);
+              }}
+              onBlur={() => {
+                if (calculatedEnd) updateEnd(end);
+              }}
+              className="focus-ring w-24 rounded-md border border-gray-300 bg-white px-2 py-1 text-right text-[12px] font-medium tabular-nums text-gray-700 dark:border-white/20 dark:bg-white/[0.08] dark:text-gray-200 aria-invalid:border-red-500"
+            />
           </div>
 
           <div>
@@ -470,7 +495,7 @@ export default function TimesheetEditDialog({
           <button
             type="button"
             onClick={activityId === null ? undefined : () => void submit(activityId)}
-            disabled={!changed || !metadataValid || activityId === null || isSaving}
+            disabled={!changed || durationInvalid || !metadataValid || activityId === null || isSaving}
             className="rounded-md bg-[var(--accent)] px-3.5 py-1.5 text-[11px] font-medium text-white hover:bg-[var(--accent-hover)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 disabled:opacity-40 dark:ring-offset-[#202020]"
           >
             {isSaving ? t("common.saving") : t("common.save")}
