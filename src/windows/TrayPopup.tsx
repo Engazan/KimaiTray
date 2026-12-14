@@ -36,6 +36,7 @@ import { useActiveEntriesLimit } from "../hooks/useActiveEntriesLimit";
 import { useRecentTasks } from "../hooks/useRecentTasks";
 import { useTodayTimesheets } from "../hooks/useTodayTimesheets";
 import { useStartTask } from "../hooks/useStartTask";
+import { logCompletedTask, TaskMetadataError } from "../services/timerService";
 import type { StartTaskPayload } from "../hooks/useStartTask";
 import { useEditTimer } from "../hooks/useEditTimer";
 import { useEditTimesheet } from "../hooks/useEditTimesheet";
@@ -76,6 +77,8 @@ import { useQuickFilter } from "../tray/useQuickFilter";
 export default function TrayPopup() {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
+  const [isLogging, setIsLogging] = useState(false);
+  const [logWarning, setLogWarning] = useState<string | null>(null);
   const [showNewTask, setShowNewTask] = useState(false);
   const [newTaskInitialValues, setNewTaskInitialValues] =
     useState<NewTaskFormInitialValues>();
@@ -360,6 +363,7 @@ export default function TrayPopup() {
         if (filterActive && !showNewTask) {
           setFilterQuery("");
         } else if (showNewTask) {
+          if (isLogging) return;
           setShowNewTask(false);
           setNewTaskShortcutRequest(0);
         } else if (!isDetached) {
@@ -373,7 +377,7 @@ export default function TrayPopup() {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [showNewTask, isDetached, filterActive, setFilterQuery]);
+  }, [showNewTask, isDetached, filterActive, setFilterQuery, isLogging]);
 
   const handleStartRecent = (task: RecentTask) => {
     startTask(
@@ -446,6 +450,26 @@ export default function TrayPopup() {
     (task: FavoriteTask) => removeFav(task.key),
     [removeFav],
   );
+
+  const handleLogTime = async (payload: StartTaskPayload & { begin: string; end: string }) => {
+    if (!client || isLogging) return;
+    setIsLogging(true);
+    setLogWarning(null);
+    try {
+      const entry = await logCompletedTask(client, payload);
+      if (!entry.end) setLogWarning(t("newTask.unexpectedTimer"));
+    } catch (error) {
+      // The entry already exists if only a custom field failed. Do not offer a second POST.
+      if (!(error instanceof TaskMetadataError)) throw error;
+      setLogWarning(t(error.entry.end ? "newTask.metadataFailed" : "newTask.unexpectedTimer"));
+    } finally {
+      setIsLogging(false);
+      void invalidateTimesheets(qc);
+    }
+    closeNewTask();
+    setNewTaskInitialValues(undefined);
+    today.selectDay(payload.begin.slice(0, 10));
+  };
 
   const handleNewTaskSubmit = (payload: StartTaskPayload, issue: ExternalIssue | null) => {
     void startWithIssue(payload, issue);
@@ -795,12 +819,14 @@ export default function TrayPopup() {
           // "Switch" only when starting will stop a running timer.
           hasActiveTimer={timers.length >= activeLimit}
           onSubmit={handleNewTaskSubmit}
+          onLogTime={handleLogTime}
+          selectedDay={today.day}
           onCancel={() => {
             setShowNewTask(false);
             setNewTaskInitialValues(undefined);
             setNewTaskShortcutRequest(0);
           }}
-          isSubmitting={isStartBusy}
+          isSubmitting={isStartBusy || isLogging}
           showNote={featureFlags.featureNote}
           showTags={featureFlags.featureTags}
           showCustomerSelect={featureFlags.featureCustomerSelect}
@@ -943,6 +969,7 @@ export default function TrayPopup() {
               )}
             </AnimatedHeight>
 
+            {logWarning && <ErrorBanner message={logWarning} onDismiss={() => setLogWarning(null)} />}
             {(deepLinkError || switchError || pauseError || timesheetDeleteError) && (
               <ErrorBanner
                 message={(deepLinkError || switchError || pauseError || timesheetDeleteError)!}

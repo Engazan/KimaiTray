@@ -549,6 +549,9 @@
     "copyright": "Mit Sorgfalt erstellt. © 2026 KimaiTray-Mitwirkende."
   },
   "newTask": {
+    "logTime": "Zeit erfassen",
+    "metadataFailed": "Eintrag gespeichert. Einige benutzerdefinierte Felder konnten nicht gespeichert werden.",
+    "unexpectedTimer": "Kimai hat einen laufenden Timer zurückgegeben. Prüfe den aktiven Timer.",
     "title": "Neue Aufgabe",
     "customer": "Kunde",
     "allCustomers": "Alle Kunden",

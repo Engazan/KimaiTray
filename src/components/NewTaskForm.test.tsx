@@ -892,6 +892,62 @@ describe("new task keyboard flow", () => {
     await user.click(screen.getByRole("button", { name: "More options" }));
   });
 
+  it("logs a completed entry for the selected day without switching timers", async () => {
+    const user = userEvent.setup();
+    const onLogTime = vi.fn().mockResolvedValue(undefined);
+    const { onSubmit } = renderForm({
+      autoFocusProject: false, hasActiveTimer: true, onLogTime, selectedDay: "2020-05-04",
+      initialValues: { projectId: 1, activityId: 10, description: "Meeting", tags: ["team"] },
+    });
+    await user.click(screen.getByRole("button", { name: "Log time" }));
+    const duration = screen.getByLabelText("Duration") as HTMLInputElement;
+    const [begin, end] = screen.getAllByLabelText("mock-date-time") as HTMLInputElement[];
+    expect(begin.value).toBe("2020-05-04T09:00");
+    await user.click(duration);
+    for (const value of ["1:30", "1.5h", "1,5h", "90"]) {
+      fireEvent.change(duration, { target: { value } });
+      expect(end.value).toBe("2020-05-04T10:30:00");
+    }
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(onLogTime).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: 1, activityId: 10, description: "Meeting", tags: ["team"],
+      begin: "2020-05-04T09:00:00", end: "2020-05-04T10:30:00",
+    }));
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("validates the interval, keeps failed drafts and isolates the timer start", async () => {
+    const user = userEvent.setup();
+    const onLogTime = vi.fn().mockRejectedValue(new Error("Overlap"));
+    const { onSubmit } = renderForm({
+      autoFocusProject: false, onLogTime, selectedDay: "2020-05-04",
+      initialValues: { projectId: 1, activityId: 10 },
+    });
+    await user.click(screen.getByRole("button", { name: "Log time" }));
+    const duration = screen.getByLabelText("Duration") as HTMLInputElement;
+    const save = screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
+    for (const value of ["0", "1:60", "-30"]) {
+      fireEvent.change(duration, { target: { value } });
+      expect(save.disabled).toBe(true);
+    }
+    const [begin, end] = screen.getAllByLabelText("mock-date-time");
+    fireEvent.change(begin, { target: { value: "2020-05-04T23:45" } });
+    fireEvent.change(end, { target: { value: "2020-05-04T23:30" } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(begin, { target: { value: "2020-05-04T22:45" } });
+    expect(duration.value).toBe("0:45");
+    fireEvent.change(begin, { target: { value: "2020-05-04T23:45" } });
+    fireEvent.change(end, { target: { value: "2020-05-05T00:15" } });
+    expect(duration.value).toBe("0:30");
+    fireEvent.keyDown(duration, { key: "Enter", ctrlKey: true });
+    expect((await screen.findByRole("alert")).textContent).toBe("Overlap");
+    expect(duration.value).toBe("0:30");
+    await user.click(screen.getByRole("button", { name: "Timer" }));
+    await user.click(screen.getByRole("button", { name: "Start" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ begin: undefined }), null);
+    expect(onLogTime).toHaveBeenCalledOnce();
+  });
+
   it("prefills a custom start time from the initial begin value", async () => {
     renderForm({ autoFocusProject: false, showCustomStartTime: true, initialValues: { begin: "2026-09-23T10:15:00" } });
 

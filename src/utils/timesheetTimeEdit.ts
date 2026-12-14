@@ -41,9 +41,12 @@ export function formatDurationInput(seconds: number): string {
 export function endFromDuration(begin: Date, input: string): string | null {
   const value = input.trim();
   const clock = /^(\d+):([0-5]\d)(?::([0-5]\d))?$/.exec(value);
-  const seconds = clock
-    ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3] ?? 0)
-    : /^\d+$/.test(value) ? Number(value) * 60 : NaN;
+  const hours = /^(\d+(?:[.,]\d+)?)\s*h$/i.exec(value);
+  const seconds = hours
+    ? Math.round(Number(hours[1].replace(",", ".")) * 3600)
+    : clock
+      ? Number(clock[1]) * 3600 + Number(clock[2]) * 60 + Number(clock[3] ?? 0)
+      : /^\d+$/.test(value) ? Number(value) * 60 : NaN;
   const end = new Date(begin.getTime() + seconds * 1000);
   if (!Number.isFinite(end.getTime()) || end.getFullYear() > 9999) return null;
   return toKimaiLocal(end);

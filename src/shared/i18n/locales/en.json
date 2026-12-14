@@ -549,6 +549,9 @@
     "copyright": "Made with care. © 2026 KimaiTray contributors."
   },
   "newTask": {
+    "logTime": "Log time",
+    "metadataFailed": "Entry saved. Some custom fields could not be saved.",
+    "unexpectedTimer": "Kimai returned a running timer. Check the active timer.",
     "title": "New Task",
     "customer": "Customer",
     "allCustomers": "All customers",

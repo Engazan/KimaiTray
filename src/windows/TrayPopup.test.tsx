@@ -40,7 +40,7 @@ const mocks = vi.hoisted(() => ({
     tickerStart: vi.fn(), tickerStop: vi.fn(), menu: vi.fn(),
   },
   reminder: { show: vi.fn(), update: vi.fn(), hide: vi.fn() },
-  timesheet: { get: vi.fn(), update: vi.fn(), stop: vi.fn() },
+  timesheet: { create: vi.fn(), meta: vi.fn(), get: vi.fn(), update: vi.fn(), stop: vi.fn() },
   changelog: { claim: vi.fn(), remember: vi.fn(), show: vi.fn() },
   getVersion: vi.fn(),
   loggerError: vi.fn(),
@@ -117,7 +117,7 @@ vi.mock("../api/trayApi", () => ({
   stopTrayTicker: mocks.tray.tickerStop,
   updateTrayMenu: mocks.tray.menu,
 }));
-vi.mock("../api/timesheetApi", () => ({ getTimesheet: mocks.timesheet.get, updateTimesheet: mocks.timesheet.update, stopTimesheet: mocks.timesheet.stop }));
+vi.mock("../api/timesheetApi", () => ({ startTimesheet: mocks.timesheet.create, updateTimesheetMeta: mocks.timesheet.meta, getTimesheet: mocks.timesheet.get, updateTimesheet: mocks.timesheet.update, stopTimesheet: mocks.timesheet.stop }));
 vi.mock("../api/reminderWindow", () => ({
   hideFullscreenReminder: mocks.reminder.hide,
   showFullscreenReminder: mocks.reminder.show,
@@ -169,7 +169,8 @@ vi.mock("../components/TrayLayoutControls", () => ({
   CollapsibleTraySection: ({ title, onToggle, children }: any) => <section><button onClick={onToggle}>{title}</button>{children}</section>,
   FocusTabs: ({ onChange }: any) => <button onClick={() => onChange("today")}>focus-today</button>,
 }));
-vi.mock("../components/NewTaskForm", () => ({ default: ({ onSubmit, onCancel, initialValues }: any) => <div data-testid="new-form">{JSON.stringify(initialValues)}<button onClick={() => onSubmit({ projectId: 10, activityId: 20, label: "New" }, mocks.formIssue)}>submit-new</button><button onClick={onCancel}>cancel-new</button></div> }));
+vi.mock("../components/NewTaskForm", () => ({ default: ({ onSubmit, onLogTime, onCancel, initialValues }: any) => <div data-testid="new-form">{JSON.stringify(initialValues)}<button onClick={() => onSubmit({ projectId: 10, activityId: 20, label: "New" }, mocks.formIssue)}>submit-new</button>
+  <button onClick={() => onLogTime({ projectId: 10, activityId: 20, begin: "2020-05-04T09:00:00", end: "2020-05-04T10:30:00", tags: ["one", "two"], metadata: { ticket: "42" } }).catch(() => {})}>log-time</button><button onClick={onCancel}>cancel-new</button></div> }));
 vi.mock("../categorymode/CategoryModePanel", () => ({ default: () => <div>category-panel</div> }));
 vi.mock("../components/TodaySection", () => ({ default: ({ entries, onToggleExpand, onToggleSort, onRetry, onEditEntry }: any) => <div data-testid="today"><button onClick={onToggleExpand}>today-expand</button><button onClick={onToggleSort}>today-sort</button><button onClick={onRetry}>today-retry</button>{entries[0] && <button onClick={() => onEditEntry(entries[0])}>today-edit</button>}</div> }));
 vi.mock("../components/TimesheetEditDialog", () => ({ default: ({ onSave, onClose }: any) => <div data-testid="edit-dialog"><button onClick={() => onSave({})}>edit-save</button><button onClick={onClose}>edit-close</button></div> }));
@@ -254,6 +255,60 @@ describe("TrayPopup", () => {
     expect(mocks.favorite.removeFavorite).toHaveBeenCalledWith("fav");
     expect(mocks.tray.menu).toHaveBeenCalled();
     expect(mocks.tray.icon).toHaveBeenCalledWith("idle");
+  });
+
+  it("keeps a rejected entry open and prevents duplicate submissions during a save", async () => {
+    const user = userEvent.setup();
+    mocks.today.selectDay = vi.fn();
+    let finish!: (value: unknown) => void;
+    mocks.timesheet.create.mockRejectedValueOnce(new Error("Overlap"))
+      .mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<TrayPopup />);
+    await user.click(screen.getByRole("button", { name: "new-task" }));
+    const log = screen.getByRole("button", { name: "log-time" });
+    await user.click(log);
+    expect(mocks.today.selectDay).not.toHaveBeenCalled();
+    await user.click(log);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await user.click(log);
+    expect(mocks.timesheet.create).toHaveBeenCalledTimes(2);
+    await act(async () => finish({ id: 33, end: "2020-05-04T10:30:00" }));
+    expect(mocks.today.selectDay).toHaveBeenCalledWith("2020-05-04");
+    expect(screen.queryByTestId("new-form")).toBeNull();
+    expect(screen.queryByTestId("error")).toBeNull();
+  });
+
+  it("warns if the server returns a running entry", async () => {
+    const user = userEvent.setup();
+    mocks.today.selectDay = vi.fn();
+    mocks.timesheet.create.mockResolvedValueOnce({ id: 33, end: null });
+    render(<TrayPopup />);
+    await user.click(screen.getByRole("button", { name: "new-task" }));
+    await user.click(screen.getByRole("button", { name: "log-time" }));
+    expect(await screen.findByText("newTask.unexpectedTimer")).toBeTruthy();
+    await user.click(screen.getByText("error-dismiss"));
+    expect(screen.queryByTestId("error")).toBeNull();
+  });
+
+  it("refreshes the saved day even when metadata fails without starting another timer", async () => {
+    const user = userEvent.setup();
+    mocks.today.selectDay = vi.fn();
+    mocks.timesheet.create.mockResolvedValueOnce({ id: 33, end: "2020-05-04T10:30:00" });
+    mocks.timesheet.meta.mockRejectedValueOnce(new Error("Forbidden"));
+    render(<TrayPopup />);
+    await user.click(screen.getByRole("button", { name: "new-task" }));
+    await user.click(screen.getByRole("button", { name: "log-time" }));
+    await waitFor(() => expect(mocks.today.selectDay).toHaveBeenCalledWith("2020-05-04"));
+    expect(mocks.timesheet.create).toHaveBeenCalledOnce();
+    expect(mocks.timesheet.create).toHaveBeenCalledWith(expect.anything(), {
+      project: 10, activity: 20, tags: "one,two", begin: "2020-05-04T09:00:00", end: "2020-05-04T10:30:00",
+    });
+    expect(mocks.timesheet.meta).toHaveBeenCalledWith(expect.anything(), 33, { name: "ticket", value: "42" });
+    expect(mocks.startTask).not.toHaveBeenCalled();
+    expect(mocks.timesheet.stop).not.toHaveBeenCalled();
+    expect(mocks.invalidate).toHaveBeenCalled();
+    expect(screen.queryByTestId("new-form")).toBeNull();
+    expect(screen.getByText("newTask.metadataFailed")).toBeTruthy();
   });
 
   it("opens, submits, cancels and escapes from the new-task form", async () => {

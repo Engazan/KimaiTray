@@ -112,6 +112,7 @@ export interface KimaiTimesheetCreate {
   project: number;
   activity: number;
   begin?: string;
+  end?: string;
   description?: string;
   tags?: string;
 }

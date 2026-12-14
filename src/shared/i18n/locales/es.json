@@ -549,6 +549,9 @@
     "copyright": "Creado con esmero. © 2026 Colaboradores de KimaiTray."
   },
   "newTask": {
+    "logTime": "Registrar tiempo",
+    "metadataFailed": "Se guardó el registro. No se pudieron guardar algunos campos personalizados.",
+    "unexpectedTimer": "Kimai devolvió un temporizador en marcha. Comprueba el temporizador activo.",
     "title": "Nueva tarea",
     "customer": "Cliente",
     "allCustomers": "Todos los clientes",

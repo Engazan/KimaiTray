@@ -549,6 +549,9 @@
     "copyright": "Vytvořeno s péčí. © 2026 Přispěvatelé KimaiTray."
   },
   "newTask": {
+    "logTime": "Zapsat čas",
+    "metadataFailed": "Záznam se uložil. Některá vlastní pole se nepodařilo uložit.",
+    "unexpectedTimer": "Kimai vrátil spuštěný časovač. Zkontrolujte aktivní časovač.",
     "title": "Nový úkol",
     "customer": "Zákazník",
     "allCustomers": "Všichni zákazníci",

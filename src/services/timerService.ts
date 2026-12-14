@@ -102,6 +102,41 @@ export class TaskMetadataError extends Error {
   }
 }
 
+function taskFields(payload: StartTaskPayload) {
+  return {
+    project: payload.projectId,
+    activity: payload.activityId,
+    begin: payload.begin,
+    description: payload.description,
+    tags: payload.tags?.length ? serializeKimaiTags(payload.tags) : undefined,
+  };
+}
+
+async function saveTaskMetadata(client: KimaiClient, entry: KimaiTimesheetEntry, payload: StartTaskPayload) {
+  try {
+    for (const [name, rawValue] of Object.entries(payload.metadata ?? {})) {
+      const value = rawValue.trim();
+      if (!name || !value) continue;
+      await updateTimesheetMeta(client, entry.id, {
+        name,
+        value,
+      });
+    }
+  } catch (error) {
+    throw new TaskMetadataError(error, entry);
+  }
+}
+
+// A completed entry must never go through the active timer switch or retry flow.
+export async function logCompletedTask(
+  client: KimaiClient,
+  payload: StartTaskPayload & { begin: string; end: string },
+) {
+  const entry = await startTimesheet(client, { ...taskFields(payload), end: payload.end });
+  await saveTaskMetadata(client, entry, payload);
+  return entry;
+}
+
 export async function switchTask(
   client: KimaiClient,
   payload: StartTaskPayload,
@@ -131,15 +166,7 @@ export async function switchTask(
       stoppedIds.push(entry.id);
     }
     startAttempted = true;
-    entry = adopted ?? await startTimesheet(client, {
-      project: payload.projectId,
-      activity: payload.activityId,
-      begin: payload.begin,
-      description: payload.description,
-      tags: payload.tags?.length
-        ? serializeKimaiTags(payload.tags)
-        : undefined,
-    });
+    entry = adopted ?? await startTimesheet(client, taskFields(payload));
   } catch (err) {
     if (startAttempted) {
       // A timeout, failed response parsing, or server error does not prove the
@@ -178,21 +205,7 @@ export async function switchTask(
     throw new TaskSwitchError(err, stoppedExisting && !rolledBack);
   }
 
-  try {
-    for (const [name, rawValue] of Object.entries(payload.metadata ?? {})) {
-      const value = rawValue.trim();
-      if (!name || !value) continue;
-      await updateTimesheetMeta(client, entry.id, {
-        name,
-        value,
-      });
-    }
-  } catch (error) {
-    // The new timer already exists and may be running. Do not restart the
-    // previously stopped timer and accidentally leave two active timers.
-    throw new TaskMetadataError(error, entry);
-  }
-
+  await saveTaskMetadata(client, entry, payload);
   return entry;
 }
 

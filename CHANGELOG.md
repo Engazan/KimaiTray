@@ -4,6 +4,7 @@
 
 ### New Features
 
+- Select **Log time** in New Task to save a completed entry without switching timers. ([#54](https://github.com/Engazan/KimaiTray/issues/54))
 - Edit the duration of a completed entry to adjust its end time. Enter `1:30` or `90` for 90 minutes. ([#57](https://github.com/Engazan/KimaiTray/issues/57))
 
 ### Bug Fixes

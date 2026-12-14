@@ -17,7 +17,8 @@ import DateTimePicker from "./DateTimePicker";
 import SearchableSelect from "./SearchableSelect";
 import ActivityCreateDialog from "./ActivityCreateDialog";
 import { normalizeCustomStartTime } from "../utils/customStartTime";
-import { toDateTimeLocalInput } from "../utils/time";
+import { endFromDuration, formatDurationInput } from "../utils/timesheetTimeEdit";
+import { toDateTimeLocalInput, toKimaiLocal } from "../utils/time";
 import {
   DESCRIPTION_INPUT_TARGET,
   customInputLabel,
@@ -45,6 +46,8 @@ interface NewTaskFormProps {
     payload: StartTaskPayload,
     linkedIssue: ExternalIssue | null,
   ) => void;
+  onLogTime?: (payload: StartTaskPayload & { begin: string; end: string }) => Promise<void>;
+  selectedDay?: string;
   onCancel: () => void;
   isSubmitting: boolean;
   showNote?: boolean;
@@ -114,6 +117,8 @@ export default function NewTaskForm({
   client,
   hasActiveTimer,
   onSubmit,
+  onLogTime,
+  selectedDay,
   onCancel,
   isSubmitting,
   showNote = true,
@@ -257,6 +262,30 @@ export default function NewTaskForm({
   const [beginTime, setBeginTime] = useState(initialBegin);
   const [moreOpen, setMoreOpen] = useState(initialBegin !== "");
 
+  const [logging, setLogging] = useState(false);
+  const [logError, setLogError] = useState<string | null>(null);
+  const [logBegin, setLogBegin] = useState("");
+  const [duration, setDuration] = useState("1:00");
+  const [manualEnd, setManualEnd] = useState("");
+  const logEnd = manualEnd || endFromDuration(new Date(logBegin), duration);
+  const logValid = !!logEnd && new Date(logEnd) > new Date(logBegin);
+
+  const selectMode = (completed: boolean) => {
+    if (completed && !logBegin) {
+      const now = new Date();
+      const lastHour = toKimaiLocal(new Date(now.getTime() - 3600000)).slice(0, 16);
+      const pastDay = selectedDay && selectedDay < toKimaiLocal(now).slice(0, 10);
+      setLogBegin((useCustomTime && beginTime) || (pastDay ? `${selectedDay}T09:00` : lastHour));
+    }
+    setLogError(null);
+    setLogging(completed);
+  };
+
+  const updateLogEnd = (value: string, begin = logBegin) => {
+    setManualEnd(value);
+    setDuration(formatDurationInput((new Date(value).getTime() - new Date(begin).getTime()) / 1000));
+  };
+
   const customersQ = useQuery({
     queryKey: ["customers", client.cacheScope],
     queryFn: () => getCustomers(client),
@@ -381,7 +410,7 @@ export default function NewTaskForm({
     projectId != null &&
     activityId != null &&
     !isSubmitting &&
-    (!useCustomTime || customBegin != null) &&
+    (logging ? logValid : !useCustomTime || customBegin != null) &&
     pluginCustomInputs.every((input) =>
       isValidCustomInputValue(input, customInputValues[input.id] ?? ""),
     );
@@ -400,10 +429,10 @@ export default function NewTaskForm({
   };
 
   // "More options" holds the low-frequency fields (tags, custom start time).
-  const hasMoreSection = showTags || showCustomStartTime;
+  const hasMoreSection = showTags || (!logging && showCustomStartTime);
   const hasMoreContent =
     (showTags && tags.length > 0) ||
-    (showCustomStartTime && useCustomTime && beginTime !== "");
+    (!logging && showCustomStartTime && useCustomTime && beginTime !== "");
 
   const handleSubmit = () => {
     if (!canSubmit) return;
@@ -413,18 +442,24 @@ export default function NewTaskForm({
         return value ? [[input.metadataName, value]] : [];
       }),
     );
-    onSubmit(
-      {
-        projectId: projectId!,
-        activityId: activityId!,
-        begin: customBegin ?? undefined,
-        description: description.trim() || undefined,
-        tags: tags.length > 0 ? tags : undefined,
-        metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
-        label: selectedProject?.name ?? `Project #${projectId}`,
-      },
-      selectedIssue,
-    );
+    const payload = {
+      projectId: projectId!,
+      activityId: activityId!,
+      description: description.trim() || undefined,
+      tags: tags.length > 0 ? tags : undefined,
+      metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
+      label: selectedProject?.name ?? `Project #${projectId}`,
+    };
+    if (logging && onLogTime && logEnd) {
+      setLogError(null);
+      void onLogTime({
+        ...payload,
+        begin: toKimaiLocal(new Date(logBegin)),
+        end: toKimaiLocal(new Date(logEnd)),
+      }).catch((error) => setLogError(error instanceof Error ? error.message : t("today.editFailed")));
+    } else if (!logging) {
+      onSubmit({ ...payload, begin: customBegin ?? undefined }, selectedIssue);
+    }
   };
 
   return (
@@ -440,6 +475,7 @@ export default function NewTaskForm({
       <div className="flex items-center gap-2 px-2.5 h-11 shrink-0 border-b border-gray-100 dark:border-white/[0.06]">
         <button
           onClick={onCancel}
+          disabled={isSubmitting}
           aria-label={t("common.cancel")}
           className="flex h-7 w-7 items-center justify-center rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 dark:text-gray-500 dark:hover:text-gray-300 dark:hover:bg-white/[0.08] transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent)]"
         >
@@ -457,14 +493,26 @@ export default function NewTaskForm({
             />
           </svg>
         </button>
-        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
-          <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2m6-2a10 10 0 11-20 0 10 10 0 0120 0z" />
-          </svg>
-        </span>
-        <span className="text-[13px] font-semibold text-gray-800 dark:text-gray-100">
-          {t("newTask.title")}
-        </span>
+        {onLogTime ? (
+          <div className="flex rounded-lg bg-gray-100 p-0.5 dark:bg-white/10" role="group" aria-label={t("newTask.title")}>
+            {[false, true].map((completed) => (
+              <button
+                key={String(completed)}
+                type="button"
+                aria-pressed={logging === completed}
+                disabled={isSubmitting}
+                onClick={() => selectMode(completed)}
+                className={`focus-ring rounded-md px-2 py-1 text-[11px] font-semibold ${logging === completed
+                  ? "bg-white text-[var(--accent)] shadow-sm dark:bg-gray-800"
+                  : "text-gray-500 dark:text-gray-400"}`}
+              >
+                {t(completed ? "newTask.logTime" : "settings.timer")}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="text-[13px] font-semibold text-gray-800 dark:text-gray-100">{t("newTask.title")}</span>
+        )}
         <button
           type="button"
           onClick={toggleAutoFocus}
@@ -515,6 +563,41 @@ export default function NewTaskForm({
       </div>
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 pt-3 pb-1 space-y-3">
+        {logging && (
+          <div className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-3 rounded-lg bg-gray-50 p-2 dark:bg-white/5">
+            <div className="space-y-1.5">
+              <div>
+                <FieldLabel htmlFor={startTimeControlId}>{t("today.startTime")}</FieldLabel>
+                <DateTimePicker compact id={startTimeControlId} value={logBegin} disabled={isSubmitting}
+                  onChange={(value) => {
+                    setLogBegin(value);
+                    if (manualEnd) updateLogEnd(manualEnd, value);
+                  }} />
+              </div>
+              <div>
+                <FieldLabel htmlFor={`${formId}-end`}>{t("today.endTime")}</FieldLabel>
+                <DateTimePicker compact id={`${formId}-end`} value={logEnd ?? ""} disabled={isSubmitting} onChange={updateLogEnd} />
+              </div>
+            </div>
+            <div>
+              <FieldLabel htmlFor={`${formId}-duration`}>{t("today.duration")}</FieldLabel>
+              <input
+                id={`${formId}-duration`}
+                value={duration}
+                disabled={isSubmitting}
+                aria-invalid={!logValid}
+                aria-describedby={`${formId}-examples`}
+                onFocus={(event) => event.target.select()}
+                onChange={(event) => {
+                  setManualEnd("");
+                  setDuration(event.target.value);
+                }}
+                className={`${selectCls} tabular-nums aria-invalid:border-red-500`}
+              />
+              <div id={`${formId}-examples`} className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">1:30 = 1.5h</div>
+            </div>
+          </div>
+        )}
         {showCustomerSelect && (
           <div>
             <FieldLabel htmlFor={customerControlId}>{t("newTask.customer")}</FieldLabel>
@@ -726,7 +809,7 @@ export default function NewTaskForm({
                   </div>
                 )}
 
-                {showCustomStartTime && (
+                {!logging && showCustomStartTime && (
                   <div>
                     <div className="mb-1 flex items-center gap-2">
                       <label htmlFor={startTimeControlId} className="text-[11px] font-medium text-gray-600 dark:text-gray-300">
@@ -760,6 +843,7 @@ export default function NewTaskForm({
         )}
       </div>
 
+      {logError && <p role="alert" className="px-3 py-1 text-xs text-red-500">{logError}</p>}
       <div className="flex items-center gap-2 px-3 py-2.5 shrink-0 border-t border-gray-100 dark:border-white/[0.06]">
         <button
           onClick={onCancel}
@@ -777,7 +861,7 @@ export default function NewTaskForm({
           ref={submitButtonRef}
           onClick={handleSubmit}
           disabled={!canSubmit}
-          title={t("shortcuts.formSubmitHint")}
+          title={logging ? "Ctrl/Cmd + Enter" : t("shortcuts.formSubmitHint")}
           className="flex-1 flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-[12px] font-semibold
             bg-[var(--accent)] text-white shadow-sm
             hover:bg-[var(--accent-hover)] active:brightness-90
@@ -786,7 +870,7 @@ export default function NewTaskForm({
         >
           {isSubmitting ? (
             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-          ) : hasActiveTimer ? (
+          ) : logging ? t("common.save") : hasActiveTimer ? (
             <>
               <svg
                 className="h-3.5 w-3.5"
