@@ -344,7 +344,7 @@ export function SelectableCard({
         disabled:cursor-not-allowed disabled:opacity-50 ${
           active
             ? "border-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft)]"
-            : "border-[var(--s-line)] hover:border-gray-300 dark:hover:border-gray-600"
+            : "border-[var(--s-line)] enabled:hover:border-[var(--s-line-hover)] enabled:hover:shadow-[var(--s-shadow)]"
         } ${className}`}
     >
       {children}

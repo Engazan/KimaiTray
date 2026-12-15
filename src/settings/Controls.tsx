@@ -80,7 +80,7 @@ export function Divider() {
 const FIELD =
   "h-[31px] rounded-lg border border-[var(--s-line)] bg-[var(--s-card)] text-[12.5px] text-[var(--s-fg)] " +
   "placeholder:text-[var(--s-fg-subtle)] outline-none transition-[border-color,box-shadow] " +
-  "focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] " +
+  "enabled:hover:border-[var(--s-line-hover)] focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] " +
   "disabled:cursor-not-allowed disabled:opacity-45";
 
 /* ── Toggle ─────────────────────────────────────────────────────── */
@@ -104,7 +104,9 @@ export function Toggle({ checked, onChange, disabled, ariaLabel }: ToggleProps) 
       className={`relative inline-flex h-[21px] w-9 shrink-0 items-center rounded-full transition-colors
         focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2
         focus-visible:ring-offset-[var(--s-card)]
-        ${checked ? "bg-[var(--accent)]" : "bg-gray-300/80 dark:bg-white/15"}
+        ${checked
+          ? "bg-[var(--accent)] enabled:hover:bg-[var(--accent-hover)]"
+          : "bg-gray-300/80 enabled:hover:bg-gray-400/80 dark:bg-white/15 dark:enabled:hover:bg-white/25"}
         ${disabled ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}`}
     >
       <span
@@ -178,7 +180,7 @@ export function NumberInput({
   return (
     <div
       className={`inline-flex h-[31px] items-center overflow-hidden rounded-lg border border-[var(--s-line)] bg-[var(--s-card)]
-        focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)] ${disabled ? "opacity-45" : ""}`}
+        focus-within:border-[var(--accent)] focus-within:shadow-[0_0_0_3px_var(--accent-soft)] ${disabled ? "opacity-45" : "hover:border-[var(--s-line-hover)]"}`}
     >
       <button
         type="button"
@@ -300,7 +302,7 @@ export function Segmented<T extends string>({
               disabled:cursor-not-allowed disabled:opacity-40 ${
                 active
                   ? "bg-[var(--s-card)] font-medium text-[var(--s-fg)] shadow-[0_1px_2px_rgba(0,0,0,0.12)]"
-                  : "text-[var(--s-fg-muted)] hover:text-[var(--s-fg)]"
+                  : "text-[var(--s-fg-muted)] enabled:hover:bg-[var(--s-card)]/60 enabled:hover:text-[var(--s-fg)]"
               }`}
           >
             {opt.label}
@@ -442,8 +444,8 @@ export function ShortcutInput({ value, onChange, disabled }: ShortcutInputProps)
           ${recording
             ? "border-[var(--accent)] bg-[var(--s-card)] text-[11.5px] text-[var(--accent)] shadow-[0_0_0_3px_var(--accent-soft)]"
             : value
-              ? "border-[var(--s-line)] bg-[var(--s-card)] font-mono text-[var(--s-fg)] hover:border-gray-300 dark:hover:border-gray-600"
-              : "border-dashed border-[var(--s-line)] bg-[var(--s-card)] italic text-[var(--s-fg-subtle)] hover:border-gray-300 dark:hover:border-gray-600"
+              ? "border-[var(--s-line)] bg-[var(--s-card)] font-mono text-[var(--s-fg)] hover:border-[var(--s-line-hover)]"
+              : "border-dashed border-[var(--s-line)] bg-[var(--s-card)] italic text-[var(--s-fg-subtle)] hover:border-[var(--s-line-hover)]"
           }`}
       >
         {recording

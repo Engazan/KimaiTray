@@ -19,7 +19,8 @@
   --s-card: #ffffff;
   --s-line: #e2e6ee;
   --s-line-soft: #eef0f5;
-  --s-hover: rgba(30, 40, 70, 0.05);
+  --s-hover: rgba(30, 40, 70, 0.07);
+  --s-line-hover: #c9cfdb;
   --s-fg: #151922;
   --s-fg-muted: #525a6b;
   --s-fg-subtle: #8a91a2;
@@ -33,7 +34,8 @@
   --s-card: #181b22;
   --s-line: #252932;
   --s-line-soft: #1f232b;
-  --s-hover: rgba(255, 255, 255, 0.045);
+  --s-hover: rgba(255, 255, 255, 0.07);
+  --s-line-hover: #3a404c;
   --s-fg: #eceef3;
   --s-fg-muted: #a2a9b8;
   --s-fg-subtle: #6b7283;
@@ -44,6 +46,15 @@
 .settings-root {
   font-family: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Tailwind v4 preflight resets buttons to `cursor: default`. In the
+   settings window every enabled interactive control shows a pointer, so the
+   user can tell clickable items from static text. */
+@layer base {
+  .settings-root :is(button, [role="button"], [role="switch"], select, summary, label:has(input)):not(:disabled) {
+    cursor: pointer;
+  }
 }
 
 [data-reduce-motion="true"] * {
