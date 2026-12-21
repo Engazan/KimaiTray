@@ -120,6 +120,31 @@ describe("GitLab Tampermonkey userscript", () => {
     await flushAnimationFrames(dom);
   });
 
+  it("appends the timer button to the renamed work-item detail panel", async () => {
+    const { dom } = runUserscript(
+      `<div class="gl-flex gl-min-w-0 gl-grow gl-items-center gl-gap-2" id="panel-actions">
+        <a
+          href="/group/project/-/work_items/1766"
+          data-testid="work-item-detail-panel-ref-link"
+        >project#1766</a>
+        <button data-testid="work-item-detail-panel-copy-button">Copy</button>
+      </div>`,
+      "https://gitlab.example.test/group/project/-/boards/1",
+    );
+
+    await vi.waitFor(() => {
+      expect(
+        dom.window.document.getElementById("kimaitray-gitlab-button"),
+      ).not.toBeNull();
+    });
+
+    const actions = dom.window.document.getElementById("panel-actions");
+    expect(actions?.lastElementChild?.getAttribute("data-issue-url")).toBe(
+      "https://gitlab.example.test/group/project/-/work_items/1766",
+    );
+    await flushAnimationFrames(dom);
+  });
+
   it("keeps adding the timer button after issue breadcrumbs", async () => {
     const { dom } = runUserscript(
       `<ol id="breadcrumbs">

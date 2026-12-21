@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         KimaiTray – GitLab issue button
 // @namespace    https://github.com/Engazan/KimaiTray
-// @version      1.3.1
+// @version      1.3.2
 // @description  Adds a button to GitLab issue breadcrumbs that opens a prefilled new-timer form in KimaiTray.
 // @author       KimaiTray contributors
 // @match        *://*/*
@@ -20,8 +20,11 @@
   const BUTTON_CLASS = "kimaitray-gitlab-btn";
   const BREADCRUMB_SELECTOR =
     ".gl-breadcrumb-item.gl-breadcrumb-item-sm";
-  const DRAWER_REFERENCE_SELECTOR =
-    '[data-testid="work-item-drawer-ref-link"][href]';
+  // GitLab renamed the board drawer to a "detail panel"; match both versions.
+  const DRAWER_REFERENCE_SELECTOR = [
+    '[data-testid="work-item-drawer-ref-link"][href]',
+    '[data-testid="work-item-detail-panel-ref-link"][href]',
+  ].join(", ");
   const DRAWER_ACTIONS_SELECTOR =
     ".gl-flex.gl-grow.gl-items-center.gl-gap-2";
   const LEGACY_SETTING_GITLAB_URL = "gitlabBaseUrl";
